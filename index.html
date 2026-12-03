@@ -1,25 +1,25 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Витражный куб</title>
+<title>Portfolio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500&family=Lora:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* Plan: one quiet sheet of cool paper, one loud object (the cube). Type is thin and wide like the engraving on the bookmark. Single theme by choice. */
 :root{
   color-scheme:light;
   --paper:#eceef0; --sheet:#f7f8f9; --ink:#22262b; --mute:#7b838c; --line:#d3d7dc; --glass:#e8432e;
-  --display:"Jost","Avenir Next","Century Gothic",sans-serif;
-  --body:"Golos Text","Helvetica Neue",Arial,sans-serif;
+  --display:"Lora",Georgia,"Times New Roman",serif;
+  --body:"Figtree","Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--body);overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-.caps{font-family:var(--display);font-weight:300;letter-spacing:.32em;text-transform:uppercase}
+.caps{font-family:var(--display);font-weight:400;letter-spacing:.32em;text-transform:uppercase}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #stage.drag{cursor:grabbing}
 #stage.hit{cursor:pointer}
 </style>
-<canvas id="stage" aria-label="Куб-витраж. Поворачивайте его мышью или пальцем, круглые стёклышки открываются."></canvas>
+<canvas id="stage" aria-label="Stained glass cube. Turn it with the mouse or a finger; the round glass pieces open."></canvas>
 
 <style>
 .top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:26px 32px;pointer-events:none;font-size:12px}
@@ -39,8 +39,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media (max-width:720px){.top{padding:18px 20px}.top .what{display:none}}
 </style>
 <header class="top caps">
-  <span class="who" id="who">Имя Фамилия</span>
-  <span class="what">Портфолио</span>
+  <span class="who" id="who">Name Surname</span>
+  <span class="what">Portfolio</span>
 </header>
 
 <style>
@@ -55,8 +55,8 @@ body.open .hint{opacity:0}
 @media (max-width:720px){body.open .foot{opacity:0;pointer-events:none}body.open .nav{pointer-events:none}}
 </style>
 <footer class="foot">
-  <p class="hint">Поверните куб. Нажмите на круглое стёклышко, и оно откроется.</p>
-  <nav class="nav caps" id="nav" aria-label="Разделы"></nav>
+  <p class="hint">Turn the cube. Click a round piece of glass to open it.</p>
+  <nav class="nav caps" id="nav" aria-label="Sections"></nav>
 </footer>
 
 <style>
@@ -64,7 +64,7 @@ body.open .hint{opacity:0}
 .panel.open{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
 .panel header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:28px 28px 18px}
 .panel .num{font-size:11px;color:var(--mute);margin:0 0 8px}
-.panel h2{margin:0;font:300 30px/1.1 var(--display);letter-spacing:.04em;text-wrap:balance}
+.panel h2{margin:0;font:400 30px/1.1 var(--display);letter-spacing:.04em;text-wrap:balance}
 .panel .x{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;flex:none;font:300 20px/1 var(--display);transition:border-color .2s}
 .panel .x:hover{border-color:var(--ink)}
 .sample{margin:0 28px;padding:0 0 14px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
@@ -90,29 +90,29 @@ body.open .hint{opacity:0}
       <p class="num caps" id="pnum"></p>
       <h2 id="ptitle"></h2>
     </div>
-    <button class="x" id="pclose" aria-label="Закрыть раздел">×</button>
+    <button class="x" id="pclose" aria-label="Close section">×</button>
   </header>
-  <p class="sample">Пример наполнения. Названия, описания и превью заменим на ваши.</p>
+  <p class="sample">Sample content. Titles, descriptions and previews will be replaced with real work.</p>
   <ul class="list" id="plist"></ul>
 </aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-/* ---------- Содержимое: меняйте здесь ---------- */
-const OWNER = 'Имя Фамилия';
+/* ---------- Content: edit here ---------- */
+const OWNER = 'Name Surname';
 const GLASS = {red:'#e8432e',amber:'#f3a51c',lime:'#9ac43a',green:'#2c9a45',teal:'#27b3a0',sky:'#39a6dd',blue:'#2c6bd1',rose:'#f2a195',wine:'#c5224b'};
 const sample = n => Array.from({length:n},(_,i)=>({
-  title:'Название проекта '+(i+1),
-  text:'Пара строк о работе: что это, для кого и какая была ваша роль.',
-  url:''            // ссылка на страницу проекта
+  title:'Project title '+(i+1),
+  text:'A couple of lines about the work: what it is, who it was for and what your role was.',
+  url:''            // link to the project page
 }));
-const SECTIONS = [  // по одному разделу на грань куба
-  {name:'Анимация',     color:'red',   projects:sample(3)},
-  {name:'Иллюстрация',  color:'lime',  projects:sample(3)},
-  {name:'Раскадровки',  color:'sky',   projects:sample(2)},
-  {name:'Видео',        color:'amber', projects:sample(3)},
-  {name:'Айдентика',    color:'teal',  projects:sample(2)},
-  {name:'Эксперименты', color:'wine',  projects:sample(3)}
+const SECTIONS = [  // one section per cube face
+  {name:'Animation',    color:'red',   projects:sample(3)},
+  {name:'Illustration', color:'lime',  projects:sample(3)},
+  {name:'Storyboards',  color:'sky',   projects:sample(2)},
+  {name:'Video',        color:'amber', projects:sample(3)},
+  {name:'Identity',     color:'teal',  projects:sample(2)},
+  {name:'Experiments',  color:'wine',  projects:sample(3)}
 ];
 /* ------------------------------------------------ */
 
@@ -256,14 +256,14 @@ function preview(sec,i){
   const art=flower
     ? `<g fill="${b}"><circle cx="45" cy="32" r="15"/><circle cx="71" cy="32" r="15"/><circle cx="45" cy="55" r="15"/><circle cx="71" cy="55" r="15"/></g><circle cx="58" cy="43.5" r="14" fill="${a}"/><circle cx="58" cy="43.5" r="10" fill="${c}"/>`
     : `<g fill="${b}"><circle cx="40" cy="28" r="12"/><circle cx="76" cy="28" r="12"/><circle cx="40" cy="59" r="12"/><circle cx="76" cy="59" r="12"/></g><circle cx="58" cy="43.5" r="5" fill="${c}"/>`;
-  return `<svg viewBox="0 0 116 87" role="img" aria-label="Превью проекта"><rect width="116" height="87" fill="${flower?a:'#dfe2e6'}"/>${art}</svg>`;
+  return `<svg viewBox="0 0 116 87" role="img" aria-label="Project preview"><rect width="116" height="87" fill="${flower?a:'#dfe2e6'}"/>${art}</svg>`;
 }
 function showPanel(fi){
   const s=SECTIONS[fi];
-  document.getElementById('pnum').textContent='Раздел '+String(fi+1).padStart(2,'0')+' из 06';
+  document.getElementById('pnum').textContent='Section '+String(fi+1).padStart(2,'0')+' of 06';
   document.getElementById('ptitle').textContent=s.name;
   document.getElementById('plist').innerHTML=s.projects.map((p,i)=>`<li class="proj">${preview(s,i)}<div><h3>${p.title}</h3><p>${p.text}</p>${
-    p.url?`<a class="go caps" href="${p.url}" target="_blank" rel="noopener">Посмотреть проект</a>`:`<a class="go caps" role="link" aria-disabled="true" title="Ссылка появится, когда добавим проект">Посмотреть проект</a>`}</div></li>`).join('');
+    p.url?`<a class="go caps" href="${p.url}" target="_blank" rel="noopener">View project</a>`:`<a class="go caps" role="link" aria-disabled="true" title="The link will appear once the project is added">View project</a>`}</div></li>`).join('');
   document.getElementById('plist').scrollTop=0;
   panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); document.body.classList.add('open');
   [...nav.children].forEach((b,i)=>b.setAttribute('aria-current', i===fi));
