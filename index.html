@@ -45,41 +45,18 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 
 <style>
-.panel{position:fixed;left:0;top:0;bottom:0;width:min(430px,92vw);background:var(--sheet);border-right:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(-101%);visibility:hidden;transition:transform .55s cubic-bezier(.2,.7,.2,1),visibility 0s .55s}
-.panel.open{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
-.panel header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:28px 28px 18px}
-.panel .num{font-size:11px;color:var(--mute);margin:0 0 8px}
-.panel h2{margin:0;font:400 30px/1.1 var(--display);letter-spacing:.04em;text-wrap:balance}
-.panel .x{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;flex:none;font:300 20px/1 var(--display);transition:border-color .2s}
-.panel .x:hover{border-color:var(--ink)}
-.sample{margin:0 28px;padding:0 0 14px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
-.list{overflow-y:auto;padding:0 28px 28px;margin:0;list-style:none}
-.proj{display:grid;grid-template-columns:116px 1fr;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
-.proj svg{width:100%;height:auto;display:block;border-radius:4px}
-.proj h3{margin:0 0 4px;font:500 16px/1.3 var(--body)}
-.proj p{margin:0 0 12px;color:#555c65;font-size:13.5px;line-height:1.45}
-.go{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;color:var(--ink);text-decoration:none;padding:9px 14px;border:1px solid var(--ink);border-radius:999px;transition:background .2s,color .2s}
-.go:hover{background:var(--ink);color:var(--sheet)}
-.go[aria-disabled="true"]{border-color:var(--line);color:var(--mute);cursor:default}
-.go[aria-disabled="true"]:hover{background:none;color:var(--mute)}
-@media (max-width:720px){
-  .panel{top:auto;right:0;width:auto;height:58%;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(101%)}
-  .panel header{padding:20px 20px 14px}.panel h2{font-size:24px}
-  .sample{margin:0 20px}.list{padding:0 20px 20px}
-  .proj{grid-template-columns:92px 1fr;gap:14px;padding:16px 0}
-}
+/* Hover label: a thin line drawn out from the face, chapter above it */
+.tag{position:fixed;inset:0;pointer-events:none}
+.tag i{position:absolute;display:block;background:var(--ink)}
+.tag .dot{width:5px;height:5px;border-radius:50%;margin:-2px 0 0 -2px}
+.tag .txt{position:absolute;width:250px}
+.tag h2{margin:0 0 6px;font:400 26px/1.1 var(--display);letter-spacing:.01em}
+.tag p{margin:0;font:400 14px/1.45 var(--body);color:#4f565e}
 </style>
-<aside class="panel" id="panel" aria-labelledby="ptitle" aria-hidden="true">
-  <header>
-    <div>
-      <p class="num caps" id="pnum"></p>
-      <h2 id="ptitle"></h2>
-    </div>
-    <button class="x" id="pclose" aria-label="Close section">×</button>
-  </header>
-  <p class="sample">Sample content. Titles, descriptions and previews will be replaced with real work.</p>
-  <ul class="list" id="plist"></ul>
-</aside>
+<div class="tag" id="tag" aria-live="polite">
+  <i class="line" id="tline"></i><i class="dot" id="tdot"></i>
+  <div class="txt" id="ttxt"><h2 id="ttitle"></h2><p id="tabout"></p></div>
+</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -87,19 +64,12 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 /* ---------- Content: edit here ---------- */
 const OWNER = 'Name Surname';
-const GLASS = {red:'#e8432e',amber:'#f3a51c',lime:'#9ac43a',green:'#2c9a45',teal:'#27b3a0',sky:'#39a6dd',blue:'#2c6bd1',rose:'#f2a195',wine:'#c5224b'};
-const sample = n => Array.from({length:n},(_,i)=>({
-  title:'Project title '+(i+1),
-  text:'A couple of lines about the work: what it is, who it was for and what your role was.',
-  url:''            // link to the project page
-}));
-const SECTIONS = [  // one section per cube face
-  {name:'Animation',    color:'red',   projects:sample(3)},
-  {name:'Illustration', color:'lime',  projects:sample(3)},
-  {name:'Storyboards',  color:'sky',   projects:sample(2)},
-  {name:'Video',        color:'amber', projects:sample(3)},
-  {name:'Identity',     color:'teal',  projects:sample(2)},
-  {name:'Experiments',  color:'wine',  projects:sample(3)}
+const SECTIONS = [  // one chapter per cube face (the sixth, bottom face is free for now)
+  {name:'Illustration',   about:'Characters, worlds and editorial pictures, drawn by hand and digitally.'},
+  {name:'Motion Design',  about:'Animation that gives ideas rhythm, weight and timing.'},
+  {name:'Graphic Design', about:'Identities, layouts and type with a clear, quiet voice.'},
+  {name:'Mindset',        about:'How I think, work and stay curious.'},
+  {name:'AI',             about:'Experiments with generative tools as part of the craft.'}
 ];
 /* ------------------------------------------------ */
 
@@ -199,7 +169,7 @@ const ORIENT=[[0,0],[0,Math.PI/2],[0,Math.PI],[0,-Math.PI/2],[-Math.PI/2,0],[Mat
 ORIENT.forEach((o,fi)=>{
   const face=new T.Group(); face.rotation.set(o[0],o[1],0,'YXZ');
   const inner=new T.Group(); inner.position.z=1.5; face.add(inner);
-  const plate=new T.Mesh(plateGeo.clone(),satin); inner.add(plate);
+  const plate=new T.Mesh(plateGeo.clone(),satin); plate.userData.face=fi; inner.add(plate);
   face.userData.petals=[];
   DIRS.forEach(([ux,uy])=>{
     const geo=new T.ExtrudeGeometry(new T.Shape(roundSquarePts(SIDE,CORNER,ux*DIST,uy*DIST)),
@@ -251,58 +221,62 @@ function spin(dx,dy){ qy.setFromAxisAngle(AY,dx); qx.setFromAxisAngle(AX,dy); cu
 function resize(){
   const w=innerWidth, h=innerHeight; wide=w>720;
   renderer.setSize(w,h,false); camera.aspect=w/h;
-  camera.position.set(0,1.6,Math.max(13, 9.2/Math.min(1,camera.aspect)));
+  camera.position.set(0,1.6,Math.max(15, 11/Math.min(1,camera.aspect)));
   camera.lookAt(0,0,0); camera.updateProjectionMatrix();
 }
 addEventListener('resize',resize); resize();
 
-/* Панель проектов */
-const panel=document.getElementById('panel');
-function preview(sec,i){
-  const names=Object.keys(GLASS), a=GLASS[sec.color], b=GLASS[names[(names.indexOf(sec.color)+2+i)%names.length]], c=GLASS[names[(names.indexOf(sec.color)+5+i*2)%names.length]];
-  const flower=i%2===0;
-  const art=flower
-    ? `<g fill="${b}"><circle cx="45" cy="32" r="15"/><circle cx="71" cy="32" r="15"/><circle cx="45" cy="55" r="15"/><circle cx="71" cy="55" r="15"/></g><circle cx="58" cy="43.5" r="14" fill="${a}"/><circle cx="58" cy="43.5" r="10" fill="${c}"/>`
-    : `<g fill="${b}"><circle cx="40" cy="28" r="12"/><circle cx="76" cy="28" r="12"/><circle cx="40" cy="59" r="12"/><circle cx="76" cy="59" r="12"/></g><circle cx="58" cy="43.5" r="5" fill="${c}"/>`;
-  return `<svg viewBox="0 0 116 87" role="img" aria-label="Project preview"><rect width="116" height="87" fill="${flower?a:'#dfe2e6'}"/>${art}</svg>`;
-}
-function showPanel(fi){
-  const s=SECTIONS[fi];
-  document.getElementById('pnum').textContent='Section '+String(fi+1).padStart(2,'0')+' of 06';
-  document.getElementById('ptitle').textContent=s.name;
-  document.getElementById('plist').innerHTML=s.projects.map((p,i)=>`<li class="proj">${preview(s,i)}<div><h3>${p.title}</h3><p>${p.text}</p>${
-    p.url?`<a class="go caps" href="${p.url}" target="_blank" rel="noopener">View project</a>`:`<a class="go caps" role="link" aria-disabled="true" title="The link will appear once the project is added">View project</a>`}</div></li>`).join('');
-  document.getElementById('plist').scrollTop=0;
-  panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); document.body.classList.add('open');
-}
-function closeAll(){
-  if(openFace>=0){ faces[openFace].userData.petals.forEach(d=>d.userData.goal=0); openFace=-1; }
-  panel.classList.remove('open'); panel.setAttribute('aria-hidden','true'); document.body.classList.remove('open');
-}
-function toggle(fi){ // the flower on a face blooms open
-  if(openFace===fi){ closeAll(); return; }
-  if(openFace>=0) faces[openFace].userData.petals.forEach(d=>d.userData.goal=0);
-  openFace=fi; faces[fi].userData.petals.forEach(d=>d.userData.goal=1); showPanel(fi);
-}
-function faceTo(fi){ // повернуть куб нужной гранью к зрителю и открыть центральное стёклышко
-  const o=ORIENT[fi], fq=new T.Quaternion().setFromEuler(new T.Euler(o[0],o[1],0,'YXZ'));
-  goalQ=new T.Quaternion().setFromEuler(new T.Euler(.3,-.42,0)).multiply(fq.invert());
-  vx=vy=0; if(openFace!==fi) toggle(fi);
-}
-document.getElementById('pclose').addEventListener('click',closeAll);
-addEventListener('keydown',e=>{ if(e.key==='Escape') closeAll(); });
+/* Hover label */
+const tLine=document.getElementById('tline'), tDot=document.getElementById('tdot'), tTxt=document.getElementById('ttxt');
+let hoverFace=-1, shownFace=-1, prog=0;
+const P=new T.Vector3(), toPx=v=>{ v.project(camera); return {x:(v.x+1)/2*innerWidth, y:(1-v.y)/2*innerHeight}; };
+const CORN=[]; for(const a of [-1,1]) for(const b of [-1,1]) for(const c of [-1,1]) CORN.push(new T.Vector3(a,b,c).multiplyScalar(1.5));
+function drawTag(){
+  if(hoverFace!==shownFace && prog<.03){
+    shownFace=hoverFace; prog=0;
+    if(shownFace>=0){ document.getElementById('ttitle').textContent=SECTIONS[shownFace].name; document.getElementById('tabout').textContent=SECTIONS[shownFace].about; }
+  }
+  const target = shownFace>=0 && hoverFace===shownFace ? 1 : 0;
+  prog += (target-prog)*(target ? .07 : .22);
+  if(shownFace<0 || prog<.003){ tLine.style.width=tLine.style.height='0'; tDot.style.opacity=tTxt.style.opacity=0; return; }
 
-/* Указатель: тянуть = вращать, нажать = открыть */
+  const face=faces[shownFace]; face.updateMatrixWorld(true);
+  const c=toPx(P.set(0,0,1.5).applyMatrix4(face.matrixWorld)), o=toPx(P.set(0,0,2.5).applyMatrix4(face.matrixWorld));
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const k of CORN){ const q=toPx(P.copy(k).applyMatrix4(cube.matrixWorld)); x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); y0=Math.min(y0,q.y); y1=Math.max(y1,q.y); }
+  const nx=o.x-c.x, ny=o.y-c.y, W=innerWidth, H=innerHeight, M=20, ease=1-Math.pow(1-prog,3);
+  const show=Math.min(1,Math.max(0,(prog-.55)/.45));
+  tDot.style.left=c.x+'px'; tDot.style.top=c.y+'px'; tDot.style.opacity=Math.min(1,prog*3);
+  tTxt.style.opacity=show;
+  const tw=Math.min(250, W-2*M); tTxt.style.width=tw+'px'; const th=tTxt.offsetHeight;
+  let side=Math.abs(nx)>=Math.abs(ny), sdir=Math.sign(nx)||1;
+  if(side && (sdir>0 ? W-M-(x1+24) : x0-24-M) < 190) side=false;   // no room beside the cube: go up/down instead
+  if(side){                                    // sideways: line runs left or right out of the cube
+    const dir=sdir, out=Math.min(tw+40, Math.max(60,(dir>0?W-x1:x0)-M));
+    const end=dir>0 ? x1+out : x0-out, cur=c.x+(end-c.x)*ease;
+    Object.assign(tLine.style,{left:Math.min(c.x,cur)+'px', top:c.y+'px', width:Math.abs(cur-c.x)+'px', height:'1px'});
+    const tx=dir>0 ? Math.min(x1+24, W-M-tw) : Math.max(x0-24-tw, M);
+    Object.assign(tTxt.style,{left:tx+'px', top:Math.max(M, c.y-12-th)+'px', textAlign:dir>0?'left':'right'});
+  } else {                                     // up or down
+    const dir=Math.abs(ny)>Math.abs(nx) ? (Math.sign(ny)||-1) : (y0>H-y1 ? -1 : 1), out=Math.max(30, Math.min(70,(dir>0?H-y1:y0)-th-M));
+    const end=dir>0 ? y1+out : y0-out, cur=c.y+(end-c.y)*ease;
+    Object.assign(tLine.style,{left:c.x+'px', top:Math.min(c.y,cur)+'px', width:'1px', height:Math.abs(cur-c.y)+'px'});
+    const tx=Math.min(Math.max(c.x-tw/2, M), W-M-tw);
+    Object.assign(tTxt.style,{left:tx+'px', top:(dir>0 ? Math.min(end+14, H-M-th) : Math.max(M, end-14-th))+'px', textAlign:'center'});
+  }
+}
+
+/* Pointer: drag to turn, hover (or tap) a face to see its chapter */
 const ray=new T.Raycaster(), ndc=new T.Vector2();
 function pick(e){
   ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
   const hit=ray.intersectObjects(cube.children,true)[0];
-  return hit && hit.object.userData.face!==undefined ? hit.object.userData.face : -1;
+  const f = hit && hit.object.userData.face; return f!==undefined && f!==null && SECTIONS[f] ? f : -1;
 }
 let down=null;
 canvas.addEventListener('pointerdown',e=>{ down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); goalQ=null; vx=vy=0; lastTouch=performance.now(); });
 canvas.addEventListener('pointermove',e=>{
-  if(!down){ canvas.classList.toggle('hit',pick(e)>=0); return; }
+  if(!down){ hoverFace=pick(e); return; }
   const dx=e.clientX-down.lx, dy=e.clientY-down.ly; down.lx=e.clientX; down.ly=e.clientY;
   if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6) down.moved=true;
   if(down.moved){ vx=dx*.0075; vy=dy*.0075; spin(vx,vy); }
@@ -310,9 +284,10 @@ canvas.addEventListener('pointermove',e=>{
 });
 function up(e){
   if(!down) return; const d=down; down=null; canvas.classList.remove('drag');
-  if(!d.moved){ vx=vy=0; const fi=pick(e); if(fi>=0) toggle(fi); }
+  if(!d.moved){ vx=vy=0; hoverFace=pick(e); }
   lastTouch=performance.now();
 }
+canvas.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse' && !down) hoverFace=-1; });
 canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',()=>{down=null;canvas.classList.remove('drag');});
 
 /* Кадр */
@@ -321,17 +296,16 @@ function frame(now){
   if(goalQ){ cube.quaternion.slerp(goalQ,.09); if(cube.quaternion.angleTo(goalQ)<.002) goalQ=null; }
   else if(!down){
     if(Math.abs(vx)+Math.abs(vy)>.0002){ spin(vx,vy); vx*=.95; vy*=.95; }
-    else if(!reduce && openFace<0 && now-lastTouch>2500) spin(.0005,0);
+    else if(!reduce && hoverFace<0 && now-lastTouch>2500) spin(.0005,0);
   }
-  const isOpen=openFace>=0, tx=isOpen&&wide?1.45:0, ty=isOpen&&!wide?1.55:0;
-  shiftX+=(tx-shiftX)*.08; shiftY+=(ty-shiftY)*.08;
-  const bob = reduce ? 0 : Math.sin(now*.00045)*.14;            // slow hover, ~14 s per cycle
+    const bob = reduce ? 0 : Math.sin(now*.00045)*.14;            // slow hover, ~14 s per cycle
   cube.position.set(shiftX, shiftY+bob, 0);
   shadow.position.set(shiftX,-2.75,0);
   const lift = bob+shiftY*.6; shadow.scale.setScalar(1+lift*.35);
   shadow.material.opacity=Math.max(0,.85-lift*.9);
   for(const d of doors){ const u=d.userData; if(Math.abs(u.goal-u.open)>.0005){ u.open+=(u.goal-u.open)*.09; d.quaternion.setFromAxisAngle(u.axis, u.open*.85); } }
   renderer.render(scene,camera);
+  drawTag();
 }
 requestAnimationFrame(frame);
 </script>
