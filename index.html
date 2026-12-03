@@ -124,8 +124,8 @@ scene.add(new T.HemisphereLight(0xffffff, 0xd8dade, .6));
 const key = new T.DirectionalLight(0xffffff, 1.6); key.position.set(4,7,8); scene.add(key);
 
 /* Materials */
-/* Procedural "cathedral glass" surface: soft uneven ripples, like hand-rolled stained glass */
-function rippleTex(N, bumps, rMin, rMax, strength, seed){
+/* Procedural fine grain (normal map) */
+function grainTex(N, bumps, rMin, rMax, strength, seed){
   let a=seed; const rnd=()=>(a=(a*16807)%2147483647)/2147483647;
   const h=new Float32Array(N*N);
   for(let b=0;b<bumps;b++){
@@ -144,94 +144,93 @@ function rippleTex(N, bumps, rMin, rMax, strength, seed){
   g.putImageData(img,0,0);
   const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.NoColorSpace; return t;
 }
-const glassBump = rippleTex(256, 140, 6, 22, .9, 7);  glassBump.repeat.set(3,3);
-const metalGrain = rippleTex(256, 900, 1, 3, 1.4, 3); metalGrain.repeat.set(6,6);
+const frostGrain = grainTex(256, 1600, 1, 2.5, 1.3, 11); frostGrain.repeat.set(2.5,2.5);
 
-/* Matte metal: bead-blasted steel, no mirror shine */
-const metal = new T.MeshPhysicalMaterial({color:0xb9bdc3, metalness:1, roughness:.52, normalMap:metalGrain, normalScale:new T.Vector2(.18,.18), envMapIntensity:.9});
+/* Pink → gold gradient (from the reference): stops are painted into vertex colours */
+const BODY_STOPS  = [[0,'#c9558f'],[.35,'#e07fb0'],[.62,'#eba07e'],[1,'#d38a06']];
+const GLASS_STOPS = [[0,'#f39cc3'],[.42,'#f6d27a'],[1,'#f0ad00']];
+function grad(stops,t){
+  t=Math.min(1,Math.max(0,t));
+  for(let k=1;k<stops.length;k++) if(t<=stops[k][0]){
+    const [t0,c0]=stops[k-1], [t1,c1]=stops[k];
+    return new T.Color(c0).lerp(new T.Color(c1),(t-t0)/(t1-t0));
+  }
+  return new T.Color(stops[stops.length-1][1]);
+}
+function paint(geo, fn){ // fn(x,y,z) -> Color, in whatever space the positions are given
+  const pos=geo.attributes.position, col=new Float32Array(pos.count*3);
+  for(let k=0;k<pos.count;k++){ const c=fn(pos.getX(k),pos.getY(k),pos.getZ(k)); col[k*3]=c.r; col[k*3+1]=c.g; col[k*3+2]=c.b; }
+  geo.setAttribute('color', new T.BufferAttribute(col,3));
+}
 
-/* Stained glass: real transmission and refraction, colour comes from the glass body */
-const glassCache = {};
-const glass = name => glassCache[name] || (glassCache[name] = new T.MeshPhysicalMaterial({
-  color:new T.Color(GLASS[name]).lerp(new T.Color(0xffffff),.35), metalness:0, roughness:.04,
-  transmission:1, thickness:.22, ior:1.52,
-  attenuationColor:new T.Color(GLASS[name]), attenuationDistance:.75,
-  specularIntensity:1, clearcoat:0,
-  normalMap:glassBump, normalScale:new T.Vector2(.35,.35),
-  side:T.DoubleSide, envMapIntensity:1.1
-}));
-/* Warm light box inside the cube: glass glows like a lit window */
-const glow = new T.MeshBasicMaterial({color:0xfffaf0});
+/* Cube body: soft satin, like the pink-gold ring — no metal shine */
+const satin = new T.MeshPhysicalMaterial({vertexColors:true, metalness:0, roughness:.6,
+  sheen:.35, sheenRoughness:.5, sheenColor:new T.Color('#ffd6e8'), envMapIntensity:.6});
 
-/* Геометрия одной грани: 3×3 плитки, «цветок» и «четыре круга» в шахматном порядке */
-const R_DOT=.2, R_EYE=.17, PLATE=.05;
-function petalPts(cx,cy,sx,sy){
-  const d=.24, rp=.21, R=.225, D=d*Math.SQRT2, px=cx+sx*d, py=cy+sy*d;
-  const a=(rp*rp-R*R+D*D)/(2*D), al=Math.acos(a/rp), be=Math.atan2(Math.sqrt(rp*rp-a*a), D-a);
-  const phi=Math.atan2(-sy,-sx), pts=[];
-  for(let k=0;k<=30;k++){ const t=phi+al+(TAU-2*al)*k/30; pts.push(new T.Vector2(px+rp*Math.cos(t), py+rp*Math.sin(t))); }
-  for(let k=1;k<10;k++){ const t=phi+Math.PI+be-2*be*k/10; pts.push(new T.Vector2(cx+R*Math.cos(t), cy+R*Math.sin(t))); }
+/* Flower glass: frosted, thick, glowing, with a fine grain */
+const frost = new T.MeshPhysicalMaterial({vertexColors:true, metalness:0, roughness:.48,
+  transmission:1, thickness:.9, ior:1.45, specularIntensity:.8,
+  normalMap:frostGrain, normalScale:new T.Vector2(.22,.22), envMapIntensity:1});
+
+/* Warm light box inside the cube: the glass glows from within */
+const glow = new T.MeshBasicMaterial({color:0xfff6e8});
+
+/* One flower per face: four rounded squares turned 45°, around a small gap */
+const PLATE=.05, SIDE=.88, CORNER=.16, HALF=SIDE/Math.SQRT2, GAP=.05, DIST=HALF+GAP;
+const DIRS=[[0,1],[1,0],[0,-1],[-1,0]];
+function roundSquarePts(side, r, cx, cy){ // rounded square rotated 45°, as a closed outline
+  const pts=[], h=side/2-r, rot=Math.PI/4;
+  [[1,1],[-1,1],[-1,-1],[1,-1]].forEach(([sx,sy],q)=>{
+    for(let k=0;k<=8;k++){
+      const a=q*Math.PI/2 + k/8*Math.PI/2, x=sx*h+r*Math.cos(a), y=sy*h+r*Math.sin(a);
+      pts.push(new T.Vector2(cx+x*Math.cos(rot)-y*Math.sin(rot), cy+x*Math.sin(rot)+y*Math.cos(rot)));
+    }
+  });
   return pts;
 }
-const tiles=[];
-for(let j=0;j<3;j++) for(let i=0;i<3;i++) tiles.push({x:i-1, y:1-j, flower:(i+j)%2===0, n:j*3+i});
-
 const plateShape = new T.Shape([new T.Vector2(-1.5,-1.5),new T.Vector2(1.5,-1.5),new T.Vector2(1.5,1.5),new T.Vector2(-1.5,1.5)]);
-const circ = (x,y,r)=> new T.Path().absarc(x,y,r,0,TAU,false);
-const Q=[[1,1],[-1,1],[-1,-1],[1,-1]];
-tiles.forEach(t=>{
-  if(t.flower){ plateShape.holes.push(circ(t.x,t.y,R_EYE)); Q.forEach(q=>plateShape.holes.push(new T.Path(petalPts(t.x,t.y,q[0],q[1])))); }
-  else Q.forEach(q=>plateShape.holes.push(circ(t.x+q[0]*.25,t.y+q[1]*.25,R_DOT)));
-});
-const plateGeo = new T.ExtrudeGeometry(plateShape,{depth:PLATE-.016,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:1,curveSegments:40});
-const petalGeo = Q.map(q=> new T.ExtrudeGeometry(new T.Shape(petalPts(0,0,q[0],q[1])),{depth:.015,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelOffset:-.05,bevelSegments:5}));
-function capGeo(r,h){ const R=(r*r+h*h)/(2*h), g=new T.SphereGeometry(R,40,12,0,TAU,0,Math.asin(r/R)); g.rotateX(Math.PI/2); g.translate(0,0,h-R); return g; }
-const domeGeo = {[R_DOT]:capGeo(R_DOT-.012,.1), [R_EYE]:capGeo(R_EYE-.012,.085)};
-const ringGeo = {[R_DOT]:new T.TorusGeometry(R_DOT,.019,10,48), [R_EYE]:new T.TorusGeometry(R_EYE,.019,10,48)};
-const hingeGeo = new T.CylinderGeometry(.016,.016,.11,10);
-
-const FLOWERS=[['lime','red'],['green','rose'],['red','teal'],['amber','sky'],['sky','amber']];
-const DOTS=['lime','teal','blue','sky','amber','wine'];
+DIRS.forEach(([ux,uy])=>plateShape.holes.push(new T.Path(roundSquarePts(SIDE+.05, CORNER+.025, ux*DIST, uy*DIST))));
+const plateGeo = new T.ExtrudeGeometry(plateShape,{depth:PLATE-.016,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:2,curveSegments:24});
 
 const cube = new T.Group(); scene.add(cube);
-const doors=[], domes=[], faces=[];
+const doors=[], faces=[];
 const ORIENT=[[0,0],[0,Math.PI/2],[0,Math.PI],[0,-Math.PI/2],[-Math.PI/2,0],[Math.PI/2,0]];
 
-function addDoor(face,fi,x,y,r,color){
-  const door=new T.Group(); door.position.set(x-r,y,PLATE);
-  const dome=new T.Mesh(domeGeo[r],glass(color)); dome.position.set(r,0,-.012);
-  const ring=new T.Mesh(ringGeo[r],metal); ring.position.set(r,0,0);
-  const hinge=new T.Mesh(hingeGeo,metal); hinge.position.set(-.004,0,.004);
-  door.add(dome,ring,hinge); face.add(door);
-  door.userData={face:fi,open:0,goal:0}; dome.userData.door=door;
-  doors.push(door); domes.push(dome); return door;
-}
 ORIENT.forEach((o,fi)=>{
   const face=new T.Group(); face.rotation.set(o[0],o[1],0,'YXZ');
   const inner=new T.Group(); inner.position.z=1.5; face.add(inner);
-  inner.add(new T.Mesh(plateGeo,metal));
-  tiles.forEach(t=>{
-    if(t.flower){
-      const f=FLOWERS[(fi*2+t.n/2)%FLOWERS.length|0];
-      petalGeo.forEach(g=>{ const m=new T.Mesh(g,glass(f[0])); m.position.set(t.x,t.y,.012); inner.add(m); });
-      const d=addDoor(inner,fi,t.x,t.y,R_EYE,f[1]);
-      if(t.n===4) face.userData.center=d;
-    } else {
-      const c=DOTS[(fi+(t.n>>1))%DOTS.length];
-      Q.forEach(q=>addDoor(inner,fi,t.x+q[0]*.25,t.y+q[1]*.25,R_DOT,c));
-    }
+  const plate=new T.Mesh(plateGeo.clone(),satin); inner.add(plate);
+  face.userData.petals=[];
+  DIRS.forEach(([ux,uy])=>{
+    const geo=new T.ExtrudeGeometry(new T.Shape(roundSquarePts(SIDE,CORNER,ux*DIST,uy*DIST)),
+      {depth:.06,bevelEnabled:true,bevelThickness:.075,bevelSize:.075,bevelOffset:-.075,bevelSegments:8,curveSegments:16});
+    paint(geo,(x,y)=>grad(GLASS_STOPS,((x*ux+y*uy)-(DIST-HALF))/(2*HALF)));   // pink at the centre, gold outside
+    const tip=DIST+HALF, door=new T.Group();                                    // hinge on the petal's outer tip
+    door.position.set(ux*tip, uy*tip, PLATE);
+    const m=new T.Mesh(geo,frost); m.position.set(-ux*tip,-uy*tip,-.03); door.add(m);
+    door.userData={face:fi, open:0, goal:0, axis:new T.Vector3(-uy,ux,0)};
+    m.userData.face=fi;
+    inner.add(door); doors.push(door); face.userData.petals.push(door);
   });
   cube.add(face); faces.push(face);
 });
 cube.add(new T.Mesh(new T.BoxGeometry(2.9,2.9,2.9),glow));
-(function(){ // скруглённые рёбра и углы
-  const bar=new T.CylinderGeometry(.075,.075,3,16), ball=new T.SphereGeometry(.075,16,12), e=1.5;
+(function(){ // rounded edges and corners
+  const e=1.5;
   for(const a of [-1,1]) for(const b of [-1,1]){
-    let m=new T.Mesh(bar,metal); m.position.set(a*e,0,b*e); cube.add(m);
-    m=new T.Mesh(bar,metal); m.rotation.z=Math.PI/2; m.position.set(0,a*e,b*e); cube.add(m);
-    m=new T.Mesh(bar,metal); m.rotation.x=Math.PI/2; m.position.set(a*e,b*e,0); cube.add(m);
-    for(const c of [-1,1]){ m=new T.Mesh(ball,metal); m.position.set(a*e,b*e,c*e); cube.add(m); }
+    const add=(geo,fn)=>{ const m=new T.Mesh(geo,satin); fn(m); cube.add(m); };
+    add(new T.CylinderGeometry(.075,.075,3,16), m=>m.position.set(a*e,0,b*e));
+    add(new T.CylinderGeometry(.075,.075,3,16), m=>{m.rotation.z=Math.PI/2; m.position.set(0,a*e,b*e);});
+    add(new T.CylinderGeometry(.075,.075,3,16), m=>{m.rotation.x=Math.PI/2; m.position.set(a*e,b*e,0);});
+    for(const c of [-1,1]) add(new T.SphereGeometry(.075,16,12), m=>m.position.set(a*e,b*e,c*e));
   }
+})();
+/* One gradient across the whole body: pink top-left, gold bottom-right */
+(function(){
+  cube.updateMatrixWorld(true);
+  const D=new T.Vector3(-.55,.75,.4).normalize(), span=1.1*(Math.abs(D.x)+Math.abs(D.y)+Math.abs(D.z)), v=new T.Vector3();
+  cube.traverse(o=>{ if(o.isMesh && o.material===satin)
+    paint(o.geometry,(x,y,z)=>{ v.set(x,y,z).applyMatrix4(o.matrixWorld); return grad(BODY_STOPS,(1-v.dot(D)/span)/2); }); });
 })();
 
 /* Мягкая тень под кубом */
@@ -245,7 +244,7 @@ const shadow=(function(){
 
 /* Состояние */
 cube.quaternion.setFromEuler(new T.Euler(.42,-.62,0));
-let vx=0, vy=0, lastTouch=-1e5, goalQ=null, openDoor=null, wide=true, shiftX=0, shiftY=0;
+let vx=0, vy=0, lastTouch=-1e5, goalQ=null, openFace=-1, wide=true, shiftX=0, shiftY=0;
 const qx=new T.Quaternion(), qy=new T.Quaternion(), AX=new T.Vector3(1,0,0), AY=new T.Vector3(0,1,0);
 function spin(dx,dy){ qy.setFromAxisAngle(AY,dx); qx.setFromAxisAngle(AX,dy); cube.quaternion.premultiply(qy).premultiply(qx); }
 
@@ -277,20 +276,19 @@ function showPanel(fi){
   panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); document.body.classList.add('open');
 }
 function closeAll(){
-  if(openDoor){ openDoor.userData.goal=0; openDoor=null; }
+  if(openFace>=0){ faces[openFace].userData.petals.forEach(d=>d.userData.goal=0); openFace=-1; }
   panel.classList.remove('open'); panel.setAttribute('aria-hidden','true'); document.body.classList.remove('open');
 }
-function toggle(door){
-  if(openDoor===door){ closeAll(); return; }
-  if(openDoor) openDoor.userData.goal=0;
-  openDoor=door; door.userData.goal=1; showPanel(door.userData.face);
+function toggle(fi){ // the flower on a face blooms open
+  if(openFace===fi){ closeAll(); return; }
+  if(openFace>=0) faces[openFace].userData.petals.forEach(d=>d.userData.goal=0);
+  openFace=fi; faces[fi].userData.petals.forEach(d=>d.userData.goal=1); showPanel(fi);
 }
 function faceTo(fi){ // повернуть куб нужной гранью к зрителю и открыть центральное стёклышко
   const o=ORIENT[fi], fq=new T.Quaternion().setFromEuler(new T.Euler(o[0],o[1],0,'YXZ'));
   goalQ=new T.Quaternion().setFromEuler(new T.Euler(.3,-.42,0)).multiply(fq.invert());
-  vx=vy=0; toggleTo(faces[fi].userData.center);
+  vx=vy=0; if(openFace!==fi) toggle(fi);
 }
-function toggleTo(door){ if(openDoor!==door) toggle(door); }
 document.getElementById('pclose').addEventListener('click',closeAll);
 addEventListener('keydown',e=>{ if(e.key==='Escape') closeAll(); });
 
@@ -299,12 +297,12 @@ const ray=new T.Raycaster(), ndc=new T.Vector2();
 function pick(e){
   ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
   const hit=ray.intersectObjects(cube.children,true)[0];
-  return hit && hit.object.userData.door || null;
+  return hit && hit.object.userData.face!==undefined ? hit.object.userData.face : -1;
 }
 let down=null;
 canvas.addEventListener('pointerdown',e=>{ down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); goalQ=null; vx=vy=0; lastTouch=performance.now(); });
 canvas.addEventListener('pointermove',e=>{
-  if(!down){ canvas.classList.toggle('hit',!!pick(e)); return; }
+  if(!down){ canvas.classList.toggle('hit',pick(e)>=0); return; }
   const dx=e.clientX-down.lx, dy=e.clientY-down.ly; down.lx=e.clientX; down.ly=e.clientY;
   if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6) down.moved=true;
   if(down.moved){ vx=dx*.0075; vy=dy*.0075; spin(vx,vy); }
@@ -312,7 +310,7 @@ canvas.addEventListener('pointermove',e=>{
 });
 function up(e){
   if(!down) return; const d=down; down=null; canvas.classList.remove('drag');
-  if(!d.moved){ vx=vy=0; const door=pick(e); if(door) toggle(door); }
+  if(!d.moved){ vx=vy=0; const fi=pick(e); if(fi>=0) toggle(fi); }
   lastTouch=performance.now();
 }
 canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',()=>{down=null;canvas.classList.remove('drag');});
@@ -323,16 +321,16 @@ function frame(now){
   if(goalQ){ cube.quaternion.slerp(goalQ,.09); if(cube.quaternion.angleTo(goalQ)<.002) goalQ=null; }
   else if(!down){
     if(Math.abs(vx)+Math.abs(vy)>.0002){ spin(vx,vy); vx*=.95; vy*=.95; }
-    else if(!reduce && !openDoor && now-lastTouch>2500) spin(.0005,0);
+    else if(!reduce && openFace<0 && now-lastTouch>2500) spin(.0005,0);
   }
-  const tx=openDoor&&wide?1.45:0, ty=openDoor&&!wide?1.55:0;
+  const isOpen=openFace>=0, tx=isOpen&&wide?1.45:0, ty=isOpen&&!wide?1.55:0;
   shiftX+=(tx-shiftX)*.08; shiftY+=(ty-shiftY)*.08;
   const bob = reduce ? 0 : Math.sin(now*.00045)*.14;            // slow hover, ~14 s per cycle
   cube.position.set(shiftX, shiftY+bob, 0);
   shadow.position.set(shiftX,-2.75,0);
   const lift = bob+shiftY*.6; shadow.scale.setScalar(1+lift*.35);
   shadow.material.opacity=Math.max(0,.85-lift*.9);
-  for(const d of doors){ const u=d.userData; if(Math.abs(u.goal-u.open)>.0005){ u.open+=(u.goal-u.open)*.11; d.rotation.y=-u.open*2.05; } }
+  for(const d of doors){ const u=d.userData; if(Math.abs(u.goal-u.open)>.0005){ u.open+=(u.goal-u.open)*.09; d.quaternion.setFromAxisAngle(u.axis, u.open*.85); } }
   renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
