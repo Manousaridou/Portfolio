@@ -34,12 +34,18 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 <style>
 .top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:26px 32px;pointer-events:none;font-size:12px}
-.top .who{font-size:13px}
+.top .who{font-size:17px;text-transform:none;letter-spacing:.04em}
 .top .what{color:var(--mute)}
 @media (max-width:720px){.top{padding:18px 20px}.top .what{display:none}}
 </style>
+<style>
+.social{position:fixed;left:32px;bottom:26px;font:400 14px/1.4 var(--body);color:var(--ink);text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:2px;transition:opacity .2s}
+.social:hover{opacity:.55}
+@media (max-width:720px){.social{left:20px;bottom:18px}}
+</style>
+<a class="social" id="social" href="https://www.instagram.com/" target="_blank" rel="noopener">The person behind the work ↗</a>
 <header class="top caps">
-  <span class="who" id="who">Name Surname</span>
+  <span class="who" id="who">Ольга Манусариду</span>
   <span class="what">Portfolio</span>
 </header>
 
@@ -63,17 +69,20 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 /* ---------- Content: edit here ---------- */
-const OWNER = 'Name Surname';
-const SECTIONS = [  // one chapter per cube face (the sixth, bottom face is free for now)
+const OWNER = 'Ольга Манусариду';
+const SECTIONS = [  // one chapter per cube face
   {name:'Illustration',   about:'Characters, worlds and editorial pictures, drawn by hand and digitally.'},
   {name:'Motion Design',  about:'Animation that gives ideas rhythm, weight and timing.'},
+  {name:'AI',             about:'Experiments with generative tools as part of the craft.'},
+  {name:'Storytelling',   about:'Turning ideas into stories people remember.'},
   {name:'Graphic Design', about:'Identities, layouts and type with a clear, quiet voice.'},
-  {name:'Mindset',        about:'How I think, work and stay curious.'},
-  {name:'AI',             about:'Experiments with generative tools as part of the craft.'}
+  {name:'Mindset',        about:'How I think, work and stay curious.'}
 ];
+const INSTAGRAM = 'https://www.instagram.com/';   // put the profile link here
 /* ------------------------------------------------ */
 
 document.getElementById('who').textContent = OWNER;
+document.getElementById('social').href = INSTAGRAM;
 const T = THREE, TAU = Math.PI*2;
 const canvas = document.getElementById('stage');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -185,16 +194,6 @@ ORIENT.forEach((o,fi)=>{
   cube.add(face); faces.push(face);
 });
 cube.add(new T.Mesh(new T.BoxGeometry(2.9,2.9,2.9),glow));
-(function(){ // rounded edges and corners
-  const e=1.5;
-  for(const a of [-1,1]) for(const b of [-1,1]){
-    const add=(geo,fn)=>{ const m=new T.Mesh(geo,satin); fn(m); cube.add(m); };
-    add(new T.CylinderGeometry(.075,.075,3,16), m=>m.position.set(a*e,0,b*e));
-    add(new T.CylinderGeometry(.075,.075,3,16), m=>{m.rotation.z=Math.PI/2; m.position.set(0,a*e,b*e);});
-    add(new T.CylinderGeometry(.075,.075,3,16), m=>{m.rotation.x=Math.PI/2; m.position.set(a*e,b*e,0);});
-    for(const c of [-1,1]) add(new T.SphereGeometry(.075,16,12), m=>m.position.set(a*e,b*e,c*e));
-  }
-})();
 /* One gradient across the whole body: pink top-left, gold bottom-right */
 (function(){
   cube.updateMatrixWorld(true);
