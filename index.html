@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Витражный куб</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+<style>
+/* Plan: one quiet sheet of cool paper, one loud object (the cube). Type is thin and wide like the engraving on the bookmark. Single theme by choice. */
+:root{
+  color-scheme:light;
+  --paper:#eceef0; --sheet:#f7f8f9; --ink:#22262b; --mute:#7b838c; --line:#d3d7dc; --glass:#e8432e;
+  --display:"Jost","Avenir Next","Century Gothic",sans-serif;
+  --body:"Golos Text","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--body);overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.caps{font-family:var(--display);font-weight:300;letter-spacing:.32em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#stage.drag{cursor:grabbing}
+#stage.hit{cursor:pointer}
+</style>
+<canvas id="stage" aria-label="Куб-витраж. Поворачивайте его мышью или пальцем, круглые стёклышки открываются."></canvas>
+
+<style>
+.top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:26px 32px;pointer-events:none;font-size:12px}
+.top .who{font-size:13px}
+.top .what{color:var(--mute)}
+@media (max-width:720px){.top{padding:18px 20px}.top .what{display:none}}
+</style>
+<header class="top caps">
+  <span class="who" id="who">Имя Фамилия</span>
+  <span class="what">Портфолио</span>
+</header>
+
+<style>
+.foot{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 20px 26px;pointer-events:none;transition:opacity .4s}
+.hint{margin:0;color:var(--mute);font-size:13px;text-align:center}
+.nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;pointer-events:auto}
+.nav button{display:flex;align-items:center;gap:8px;font-size:11px;padding:6px 2px;color:var(--mute);transition:color .2s}
+.nav button:hover,.nav button[aria-current="true"]{color:var(--ink)}
+.nav i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--sheet),0 0 0 2.5px #b9bec5}
+body.open .hint{opacity:0}
+@media (min-width:721px){.foot{transition:left .55s cubic-bezier(.2,.7,.2,1),opacity .4s}body.open .foot{left:min(430px,92vw)}}
+@media (max-width:720px){body.open .foot{opacity:0;pointer-events:none}body.open .nav{pointer-events:none}}
+</style>
+<footer class="foot">
+  <p class="hint">Поверните куб. Нажмите на круглое стёклышко, и оно откроется.</p>
+  <nav class="nav caps" id="nav" aria-label="Разделы"></nav>
+</footer>
+
+<style>
+.panel{position:fixed;left:0;top:0;bottom:0;width:min(430px,92vw);background:var(--sheet);border-right:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(-101%);visibility:hidden;transition:transform .55s cubic-bezier(.2,.7,.2,1),visibility 0s .55s}
+.panel.open{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+.panel header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:28px 28px 18px}
+.panel .num{font-size:11px;color:var(--mute);margin:0 0 8px}
+.panel h2{margin:0;font:300 30px/1.1 var(--display);letter-spacing:.04em;text-wrap:balance}
+.panel .x{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;flex:none;font:300 20px/1 var(--display);transition:border-color .2s}
+.panel .x:hover{border-color:var(--ink)}
+.sample{margin:0 28px;padding:0 0 14px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
+.list{overflow-y:auto;padding:0 28px 28px;margin:0;list-style:none}
+.proj{display:grid;grid-template-columns:116px 1fr;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
+.proj svg{width:100%;height:auto;display:block;border-radius:4px}
+.proj h3{margin:0 0 4px;font:500 16px/1.3 var(--body)}
+.proj p{margin:0 0 12px;color:#555c65;font-size:13.5px;line-height:1.45}
+.go{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;color:var(--ink);text-decoration:none;padding:9px 14px;border:1px solid var(--ink);border-radius:999px;transition:background .2s,color .2s}
+.go:hover{background:var(--ink);color:var(--sheet)}
+.go[aria-disabled="true"]{border-color:var(--line);color:var(--mute);cursor:default}
+.go[aria-disabled="true"]:hover{background:none;color:var(--mute)}
+@media (max-width:720px){
+  .panel{top:auto;right:0;width:auto;height:58%;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(101%)}
+  .panel header{padding:20px 20px 14px}.panel h2{font-size:24px}
+  .sample{margin:0 20px}.list{padding:0 20px 20px}
+  .proj{grid-template-columns:92px 1fr;gap:14px;padding:16px 0}
+}
+</style>
+<aside class="panel" id="panel" aria-labelledby="ptitle" aria-hidden="true">
+  <header>
+    <div>
+      <p class="num caps" id="pnum"></p>
+      <h2 id="ptitle"></h2>
+    </div>
+    <button class="x" id="pclose" aria-label="Закрыть раздел">×</button>
+  </header>
+  <p class="sample">Пример наполнения. Названия, описания и превью заменим на ваши.</p>
+  <ul class="list" id="plist"></ul>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---------- Содержимое: меняйте здесь ---------- */
+const OWNER = 'Имя Фамилия';
+const GLASS = {red:'#e8432e',amber:'#f3a51c',lime:'#9ac43a',green:'#2c9a45',teal:'#27b3a0',sky:'#39a6dd',blue:'#2c6bd1',rose:'#f2a195',wine:'#c5224b'};
+const sample = n => Array.from({length:n},(_,i)=>({
+  title:'Название проекта '+(i+1),
+  text:'Пара строк о работе: что это, для кого и какая была ваша роль.',
+  url:''            // ссылка на страницу проекта
+}));
+const SECTIONS = [  // по одному разделу на грань куба
+  {name:'Анимация',     color:'red',   projects:sample(3)},
+  {name:'Иллюстрация',  color:'lime',  projects:sample(3)},
+  {name:'Раскадровки',  color:'sky',   projects:sample(2)},
+  {name:'Видео',        color:'amber', projects:sample(3)},
+  {name:'Айдентика',    color:'teal',  projects:sample(2)},
+  {name:'Эксперименты', color:'wine',  projects:sample(3)}
+];
+/* ------------------------------------------------ */
+
+document.getElementById('who').textContent = OWNER;
+const T = THREE, TAU = Math.PI*2;
+const canvas = document.getElementById('stage');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const renderer = new T.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = .92;
+
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(30, 1, .1, 100);
+
+/* Окружение для отражений в металле и стекле: светлая студия с софтбоксами */
+(function(){
+  const env = new T.Scene();
+  env.add(new T.Mesh(new T.SphereGeometry(30,32,16), new T.MeshBasicMaterial({color:0x5d626a, side:T.BackSide})));
+  const box = (w,h,x,y,z,c)=>{ const m = new T.Mesh(new T.PlaneGeometry(w,h), new T.MeshBasicMaterial({color:c, side:T.DoubleSide})); m.position.set(x,y,z); m.lookAt(0,0,0); env.add(m); };
+  box(16,10, 10,12,8, 0xffffff); box(12,14, -14,4,6, 0xffffff); box(20,6, 0,-12,4, 0x4a4f57);
+  box(8,16, 4,2,-16, 0xf2f4f7); box(6,6, -6,14,-6, 0xffffff); box(14,3, 0,3,16, 0x2e3238);
+  const pm = new T.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, .03).texture;
+  pm.dispose();
+})();
+scene.add(new T.HemisphereLight(0xffffff, 0x8b9199, .35));
+const key = new T.DirectionalLight(0xffffff, .7); key.position.set(4,7,8); scene.add(key);
+
+/* Материалы */
+const metal = new T.MeshStandardMaterial({color:0xe2e4e8, metalness:1, roughness:.3, envMapIntensity:1.25});
+const lin = c => new T.Color(c).convertSRGBToLinear();
+const glassCache = {};
+const glass = name => glassCache[name] || (glassCache[name] = new T.MeshPhysicalMaterial({
+  color:lin(GLASS[name]), emissive:lin(GLASS[name]), emissiveIntensity:.22, roughness:.06, metalness:0,
+  clearcoat:1, clearcoatRoughness:.04, transparent:true, opacity:.94, side:T.DoubleSide, envMapIntensity:.55
+}));
+const glow = new T.MeshBasicMaterial({color:0xd9c9a4});
+
+/* Геометрия одной грани: 3×3 плитки, «цветок» и «четыре круга» в шахматном порядке */
+const R_DOT=.2, R_EYE=.17, PLATE=.05;
+function petalPts(cx,cy,sx,sy){
+  const d=.24, rp=.21, R=.225, D=d*Math.SQRT2, px=cx+sx*d, py=cy+sy*d;
+  const a=(rp*rp-R*R+D*D)/(2*D), al=Math.acos(a/rp), be=Math.atan2(Math.sqrt(rp*rp-a*a), D-a);
+  const phi=Math.atan2(-sy,-sx), pts=[];
+  for(let k=0;k<=30;k++){ const t=phi+al+(TAU-2*al)*k/30; pts.push(new T.Vector2(px+rp*Math.cos(t), py+rp*Math.sin(t))); }
+  for(let k=1;k<10;k++){ const t=phi+Math.PI+be-2*be*k/10; pts.push(new T.Vector2(cx+R*Math.cos(t), cy+R*Math.sin(t))); }
+  return pts;
+}
+const tiles=[];
+for(let j=0;j<3;j++) for(let i=0;i<3;i++) tiles.push({x:i-1, y:1-j, flower:(i+j)%2===0, n:j*3+i});
+
+const plateShape = new T.Shape([new T.Vector2(-1.5,-1.5),new T.Vector2(1.5,-1.5),new T.Vector2(1.5,1.5),new T.Vector2(-1.5,1.5)]);
+const circ = (x,y,r)=> new T.Path().absarc(x,y,r,0,TAU,false);
+const Q=[[1,1],[-1,1],[-1,-1],[1,-1]];
+tiles.forEach(t=>{
+  if(t.flower){ plateShape.holes.push(circ(t.x,t.y,R_EYE)); Q.forEach(q=>plateShape.holes.push(new T.Path(petalPts(t.x,t.y,q[0],q[1])))); }
+  else Q.forEach(q=>plateShape.holes.push(circ(t.x+q[0]*.25,t.y+q[1]*.25,R_DOT)));
+});
+const plateGeo = new T.ExtrudeGeometry(plateShape,{depth:PLATE-.016,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:1,curveSegments:40});
+const petalGeo = Q.map(q=> new T.ExtrudeGeometry(new T.Shape(petalPts(0,0,q[0],q[1])),{depth:.015,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelOffset:-.05,bevelSegments:5}));
+function capGeo(r,h){ const R=(r*r+h*h)/(2*h), g=new T.SphereGeometry(R,40,12,0,TAU,0,Math.asin(r/R)); g.rotateX(Math.PI/2); g.translate(0,0,h-R); return g; }
+const domeGeo = {[R_DOT]:capGeo(R_DOT-.012,.1), [R_EYE]:capGeo(R_EYE-.012,.085)};
+const ringGeo = {[R_DOT]:new T.TorusGeometry(R_DOT,.019,10,48), [R_EYE]:new T.TorusGeometry(R_EYE,.019,10,48)};
+const hingeGeo = new T.CylinderGeometry(.016,.016,.11,10);
+
+const FLOWERS=[['lime','red'],['green','rose'],['red','teal'],['amber','sky'],['sky','amber']];
+const DOTS=['lime','teal','blue','sky','amber','wine'];
+
+const cube = new T.Group(); scene.add(cube);
+const doors=[], domes=[], faces=[];
+const ORIENT=[[0,0],[0,Math.PI/2],[0,Math.PI],[0,-Math.PI/2],[-Math.PI/2,0],[Math.PI/2,0]];
+
+function addDoor(face,fi,x,y,r,color){
+  const door=new T.Group(); door.position.set(x-r,y,PLATE);
+  const dome=new T.Mesh(domeGeo[r],glass(color)); dome.position.set(r,0,-.012);
+  const ring=new T.Mesh(ringGeo[r],metal); ring.position.set(r,0,0);
+  const hinge=new T.Mesh(hingeGeo,metal); hinge.position.set(-.004,0,.004);
+  door.add(dome,ring,hinge); face.add(door);
+  door.userData={face:fi,open:0,goal:0}; dome.userData.door=door;
+  doors.push(door); domes.push(dome); return door;
+}
+ORIENT.forEach((o,fi)=>{
+  const face=new T.Group(); face.rotation.set(o[0],o[1],0,'YXZ');
+  const inner=new T.Group(); inner.position.z=1.5; face.add(inner);
+  inner.add(new T.Mesh(plateGeo,metal));
+  tiles.forEach(t=>{
+    if(t.flower){
+      const f=FLOWERS[(fi*2+t.n/2)%FLOWERS.length|0];
+      petalGeo.forEach(g=>{ const m=new T.Mesh(g,glass(f[0])); m.position.set(t.x,t.y,.012); inner.add(m); });
+      const d=addDoor(inner,fi,t.x,t.y,R_EYE,f[1]);
+      if(t.n===4) face.userData.center=d;
+    } else {
+      const c=DOTS[(fi+(t.n>>1))%DOTS.length];
+      Q.forEach(q=>addDoor(inner,fi,t.x+q[0]*.25,t.y+q[1]*.25,R_DOT,c));
+    }
+  });
+  cube.add(face); faces.push(face);
+});
+cube.add(new T.Mesh(new T.BoxGeometry(2.9,2.9,2.9),glow));
+(function(){ // скруглённые рёбра и углы
+  const bar=new T.CylinderGeometry(.075,.075,3,16), ball=new T.SphereGeometry(.075,16,12), e=1.5;
+  for(const a of [-1,1]) for(const b of [-1,1]){
+    let m=new T.Mesh(bar,metal); m.position.set(a*e,0,b*e); cube.add(m);
+    m=new T.Mesh(bar,metal); m.rotation.z=Math.PI/2; m.position.set(0,a*e,b*e); cube.add(m);
+    m=new T.Mesh(bar,metal); m.rotation.x=Math.PI/2; m.position.set(a*e,b*e,0); cube.add(m);
+    for(const c of [-1,1]){ m=new T.Mesh(ball,metal); m.position.set(a*e,b*e,c*e); cube.add(m); }
+  }
+})();
+
+/* Мягкая тень под кубом */
+const shadow=(function(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  const gr=g.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,'rgba(40,46,56,.34)'); gr.addColorStop(.55,'rgba(40,46,56,.1)'); gr.addColorStop(1,'rgba(40,46,56,0)');
+  g.fillStyle=gr; g.fillRect(0,0,256,256);
+  const m=new T.Mesh(new T.PlaneGeometry(6.4,6.4), new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));
+  m.rotation.x=-Math.PI/2; scene.add(m); return m;
+})();
+
+/* Состояние */
+cube.quaternion.setFromEuler(new T.Euler(.42,-.62,0));
+let vx=0, vy=0, lastTouch=performance.now(), goalQ=null, openDoor=null, wide=true, shiftX=0, shiftY=0;
+const qx=new T.Quaternion(), qy=new T.Quaternion(), AX=new T.Vector3(1,0,0), AY=new T.Vector3(0,1,0);
+function spin(dx,dy){ qy.setFromAxisAngle(AY,dx); qx.setFromAxisAngle(AX,dy); cube.quaternion.premultiply(qy).premultiply(qx); }
+
+function resize(){
+  const w=innerWidth, h=innerHeight; wide=w>720;
+  renderer.setSize(w,h,false); camera.aspect=w/h;
+  camera.position.set(0,1.6,Math.max(13, 9.2/Math.min(1,camera.aspect)));
+  camera.lookAt(0,0,0); camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize); resize();
+
+/* Панель проектов */
+const panel=document.getElementById('panel'), nav=document.getElementById('nav');
+function preview(sec,i){
+  const names=Object.keys(GLASS), a=GLASS[sec.color], b=GLASS[names[(names.indexOf(sec.color)+2+i)%names.length]], c=GLASS[names[(names.indexOf(sec.color)+5+i*2)%names.length]];
+  const flower=i%2===0;
+  const art=flower
+    ? `<g fill="${b}"><circle cx="45" cy="32" r="15"/><circle cx="71" cy="32" r="15"/><circle cx="45" cy="55" r="15"/><circle cx="71" cy="55" r="15"/></g><circle cx="58" cy="43.5" r="14" fill="${a}"/><circle cx="58" cy="43.5" r="10" fill="${c}"/>`
+    : `<g fill="${b}"><circle cx="40" cy="28" r="12"/><circle cx="76" cy="28" r="12"/><circle cx="40" cy="59" r="12"/><circle cx="76" cy="59" r="12"/></g><circle cx="58" cy="43.5" r="5" fill="${c}"/>`;
+  return `<svg viewBox="0 0 116 87" role="img" aria-label="Превью проекта"><rect width="116" height="87" fill="${flower?a:'#dfe2e6'}"/>${art}</svg>`;
+}
+function showPanel(fi){
+  const s=SECTIONS[fi];
+  document.getElementById('pnum').textContent='Раздел '+String(fi+1).padStart(2,'0')+' из 06';
+  document.getElementById('ptitle').textContent=s.name;
+  document.getElementById('plist').innerHTML=s.projects.map((p,i)=>`<li class="proj">${preview(s,i)}<div><h3>${p.title}</h3><p>${p.text}</p>${
+    p.url?`<a class="go caps" href="${p.url}" target="_blank" rel="noopener">Посмотреть проект</a>`:`<a class="go caps" role="link" aria-disabled="true" title="Ссылка появится, когда добавим проект">Посмотреть проект</a>`}</div></li>`).join('');
+  document.getElementById('plist').scrollTop=0;
+  panel.classList.add('open'); panel.setAttribute('aria-hidden','false'); document.body.classList.add('open');
+  [...nav.children].forEach((b,i)=>b.setAttribute('aria-current', i===fi));
+}
+function closeAll(){
+  if(openDoor){ openDoor.userData.goal=0; openDoor=null; }
+  panel.classList.remove('open'); panel.setAttribute('aria-hidden','true'); document.body.classList.remove('open');
+  [...nav.children].forEach(b=>b.setAttribute('aria-current','false'));
+}
+function toggle(door){
+  if(openDoor===door){ closeAll(); return; }
+  if(openDoor) openDoor.userData.goal=0;
+  openDoor=door; door.userData.goal=1; showPanel(door.userData.face);
+}
+function faceTo(fi){ // повернуть куб нужной гранью к зрителю и открыть центральное стёклышко
+  const o=ORIENT[fi], fq=new T.Quaternion().setFromEuler(new T.Euler(o[0],o[1],0,'YXZ'));
+  goalQ=new T.Quaternion().setFromEuler(new T.Euler(.3,-.42,0)).multiply(fq.invert());
+  vx=vy=0; toggleTo(faces[fi].userData.center);
+}
+function toggleTo(door){ if(openDoor!==door) toggle(door); }
+SECTIONS.forEach((s,i)=>{
+  const b=document.createElement('button'); b.type='button'; b.style.setProperty('--c',GLASS[s.color]);
+  b.innerHTML='<i></i>'+s.name; b.addEventListener('click',()=>faceTo(i)); nav.appendChild(b);
+});
+document.getElementById('pclose').addEventListener('click',closeAll);
+addEventListener('keydown',e=>{ if(e.key==='Escape') closeAll(); });
+
+/* Указатель: тянуть = вращать, нажать = открыть */
+const ray=new T.Raycaster(), ndc=new T.Vector2();
+function pick(e){
+  ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
+  const hit=ray.intersectObjects(cube.children,true)[0];
+  return hit && hit.object.userData.door || null;
+}
+let down=null;
+canvas.addEventListener('pointerdown',e=>{ down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); goalQ=null; vx=vy=0; lastTouch=performance.now(); });
+canvas.addEventListener('pointermove',e=>{
+  if(!down){ canvas.classList.toggle('hit',!!pick(e)); return; }
+  const dx=e.clientX-down.lx, dy=e.clientY-down.ly; down.lx=e.clientX; down.ly=e.clientY;
+  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6) down.moved=true;
+  if(down.moved){ vx=dx*.0075; vy=dy*.0075; spin(vx,vy); }
+  lastTouch=performance.now();
+});
+function up(e){
+  if(!down) return; const d=down; down=null; canvas.classList.remove('drag');
+  if(!d.moved){ vx=vy=0; const door=pick(e); if(door) toggle(door); }
+  lastTouch=performance.now();
+}
+canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',()=>{down=null;canvas.classList.remove('drag');});
+
+/* Кадр */
+function frame(now){
+  requestAnimationFrame(frame);
+  if(goalQ){ cube.quaternion.slerp(goalQ,.09); if(cube.quaternion.angleTo(goalQ)<.002) goalQ=null; }
+  else if(!down){
+    if(Math.abs(vx)+Math.abs(vy)>.0002){ spin(vx,vy); vx*=.95; vy*=.95; }
+    else if(!reduce && !openDoor && now-lastTouch>3500) spin(.0018,0);
+  }
+  const tx=openDoor&&wide?1.45:0, ty=openDoor&&!wide?1.55:0;
+  shiftX+=(tx-shiftX)*.08; shiftY+=(ty-shiftY)*.08;
+  cube.position.set(shiftX,shiftY,0); shadow.position.set(shiftX,-2.75,0);
+  shadow.material.opacity=1-shiftY*.35;
+  for(const d of doors){ const u=d.userData; if(Math.abs(u.goal-u.open)>.0005){ u.open+=(u.goal-u.open)*.11; d.rotation.y=-u.open*2.05; } }
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
