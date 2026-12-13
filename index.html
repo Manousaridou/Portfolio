@@ -16,7 +16,7 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:linear-gradient(172deg,#9fc69f 0%,#b3c58d 50%,#cbbf74 100%) fixed;color:var(--ink);font:400 15px/1.5 var(--body);overflow:hidden}
+body{background:linear-gradient(172deg,#f7f2e9 0%,#f0e7d8 55%,#e8dcc7 100%) fixed;color:var(--ink);font:400 15px/1.5 var(--body);overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .caps{font-family:var(--display);font-weight:400;letter-spacing:.32em;text-transform:uppercase}
@@ -139,12 +139,25 @@ function grad(stops,t){
 const GD=new T.Vector3(.55,.62,.35).normalize();
 
 const pos=[], nor=[], col=[], uv=[], FACE_OF_TRI=[], FACEINFO=[];
+const VIDEO_FACE=0, VIDEO_ASPECT=1280/1706;          // the looping animation sits on this big face (Illustration)
+const vpos=[], vnor=[], vuv=[];
 PLANES.forEach((P0,pi)=>{
   const vs=CORN.filter(v=>Math.abs(P0.n.dot(v)-P0.d)<1e-5); if(vs.length<3) return;
   const c=vs.reduce((s,v)=>s.add(v),new T.Vector3()).divideScalar(vs.length);
   const t1=new T.Vector3().subVectors(vs[0],c).normalize(), t2=new T.Vector3().crossVectors(P0.n,t1);
   vs.sort((p,q)=>Math.atan2(t2.dot(p.clone().sub(c)),t1.dot(p.clone().sub(c)))-Math.atan2(t2.dot(q.clone().sub(c)),t1.dot(q.clone().sub(c))));
   if(pi<6) FACEINFO[pi]={c, n:P0.n.clone()};
+  if(pi===VIDEO_FACE){ // upright video, scaled to cover the whole face
+    const up=new T.Vector3(0,1,0).addScaledVector(P0.n,-P0.n.y).normalize(), right=new T.Vector3().crossVectors(up,P0.n);
+    const us=vs.map(v=>right.dot(v)), ws=vs.map(v=>up.dot(v));
+    const u0=Math.min(...us), u1=Math.max(...us), w0=Math.min(...ws), w1=Math.max(...ws);
+    const W=Math.max(u1-u0,(w1-w0)*VIDEO_ASPECT), H=W/VIDEO_ASPECT, cu=(u0+u1)/2, cw=(w0+w1)/2;
+    for(let k=0;k<vs.length;k++) for(const v of [c, vs[k], vs[(k+1)%vs.length]]){
+      vpos.push(v.x,v.y,v.z); vnor.push(P0.n.x,P0.n.y,P0.n.z);
+      vuv.push((right.dot(v)-cu)/W+.5, (up.dot(v)-cw)/H+.5);
+    }
+    return;
+  }
   for(let k=0;k<vs.length;k++){
     for(const v of [c, vs[k], vs[(k+1)%vs.length]]){
       pos.push(v.x,v.y,v.z); nor.push(P0.n.x,P0.n.y,P0.n.z);
@@ -185,10 +198,22 @@ const gemMat=new T.MeshStandardMaterial({vertexColors:true, map:grainMap(), roug
 const cube = new T.Group(); scene.add(cube);
 const gem = new T.Mesh(gemGeo, gemMat); cube.add(gem);
 
+/* Looping animation on the video face */
+const vid=document.createElement('video');
+Object.assign(vid,{src:'media/crowd-loop.mp4', muted:true, loop:true, playsInline:true, autoplay:true, crossOrigin:'anonymous'});
+vid.setAttribute('playsinline',''); vid.setAttribute('muted','');
+const tryPlay=()=>vid.play().catch(()=>{}); tryPlay(); addEventListener('pointerdown',tryPlay,{once:true});
+const vtex=new T.VideoTexture(vid); vtex.colorSpace=T.SRGBColorSpace;
+const vgeo=new T.BufferGeometry();
+vgeo.setAttribute('position',new T.Float32BufferAttribute(vpos,3));
+vgeo.setAttribute('normal',new T.Float32BufferAttribute(vnor,3));
+vgeo.setAttribute('uv',new T.Float32BufferAttribute(vuv,2));
+const vmesh=new T.Mesh(vgeo,new T.MeshBasicMaterial({map:vtex, toneMapped:false})); cube.add(vmesh);
+
 /* Мягкая тень под кубом */
 const shadow=(function(){
   const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
-  const gr=g.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,'rgba(38,72,48,.32)'); gr.addColorStop(.55,'rgba(38,72,48,.1)'); gr.addColorStop(1,'rgba(38,72,48,0)');
+  const gr=g.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,'rgba(92,72,44,.28)'); gr.addColorStop(.55,'rgba(92,72,44,.09)'); gr.addColorStop(1,'rgba(92,72,44,0)');
   g.fillStyle=gr; g.fillRect(0,0,256,256);
   const m=new T.Mesh(new T.PlaneGeometry(6.4,6.4), new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));
   m.rotation.x=-Math.PI/2; scene.add(m); return m;
@@ -252,7 +277,7 @@ const ray=new T.Raycaster(), ndc=new T.Vector2();
 function pick(e){
   ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
   const hit=ray.intersectObjects(cube.children,true)[0];
-  const f = hit && hit.object===gem ? FACE_OF_TRI[hit.faceIndex] : -1; return f>=0 && SECTIONS[f] ? f : -1;
+  const f = !hit ? -1 : hit.object===vmesh ? VIDEO_FACE : hit.object===gem ? FACE_OF_TRI[hit.faceIndex] : -1; return f>=0 && SECTIONS[f] ? f : -1;
 }
 let down=null;
 canvas.addEventListener('pointerdown',e=>{ down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); goalQ=null; vx=vy=0; lastTouch=performance.now(); });
