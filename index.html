@@ -16,7 +16,7 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--body);overflow:hidden}
+body{background:linear-gradient(172deg,#9fc69f 0%,#b3c58d 50%,#cbbf74 100%) fixed;color:var(--ink);font:400 15px/1.5 var(--body);overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .caps{font-family:var(--display);font-weight:400;letter-spacing:.32em;text-transform:uppercase}
@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #stage.drag{cursor:grabbing}
 #stage.hit{cursor:pointer}
 </style>
-<canvas id="stage" aria-label="Stained glass cube. Turn it with the mouse or a finger; the round glass pieces open."></canvas>
+<canvas id="stage" aria-label="Faceted green ball. Turn it with the mouse or a finger; hover a large face to see its chapter."></canvas>
 
 <style>
 .top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:26px 32px;pointer-events:none;font-size:12px}
@@ -94,125 +94,92 @@ renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 
 const scene = new T.Scene();
-scene.background = new T.Color(0xffffff); // white, also what the glass refracts
 const camera = new T.PerspectiveCamera(30, 1, .1, 100);
 
 /* Environment for reflections: neutral studio room */
 { const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(renderer), .04).texture; pm.dispose(); }
-scene.add(new T.HemisphereLight(0xffffff, 0xd8dade, .6));
-const key = new T.DirectionalLight(0xffffff, 1.6); key.position.set(4,7,8); scene.add(key);
+scene.add(new T.HemisphereLight(0xeef5cf, 0x1d4238, .7));
+const key = new T.DirectionalLight(0xfff2d2, 3); key.position.set(3,6,7); scene.add(key);
 
-/* Materials */
-/* Procedural fine grain (normal map) */
-function grainTex(N, bumps, rMin, rMax, strength, seed){
-  let a=seed; const rnd=()=>(a=(a*16807)%2147483647)/2147483647;
-  const h=new Float32Array(N*N);
-  for(let b=0;b<bumps;b++){
-    const cx=rnd()*N, cy=rnd()*N, r=rMin+rnd()*(rMax-rMin), amp=(rnd()-.5)*2, R=Math.ceil(r*2.5);
-    for(let y=-R;y<=R;y++) for(let x=-R;x<=R;x++){
-      const px=((Math.floor(cx)+x)%N+N)%N, py=((Math.floor(cy)+y)%N+N)%N;
-      h[py*N+px]+=amp*Math.exp(-(x*x+y*y)/(r*r));
-    }
-  }
-  const c=document.createElement('canvas'); c.width=c.height=N; const g=c.getContext('2d'), img=g.createImageData(N,N);
-  for(let y=0;y<N;y++) for(let x=0;x<N;x++){
-    const dx=(h[y*N+(x+1)%N]-h[y*N+(x-1+N)%N])*strength, dy=(h[((y+1)%N)*N+x]-h[((y-1+N)%N)*N+x])*strength;
-    const l=Math.hypot(dx,dy,1), k=(y*N+x)*4;
-    img.data[k]=(-dx/l*.5+.5)*255; img.data[k+1]=(-dy/l*.5+.5)*255; img.data[k+2]=(1/l*.5+.5)*255; img.data[k+3]=255;
-  }
-  g.putImageData(img,0,0);
-  const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.NoColorSpace; return t;
+/* Faceted ball: the solid left inside a set of cutting planes.
+   6 big faces (one per chapter), 12 edge facets and 8 corner facets, slightly irregular like a hand-drawn gem. */
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, jit=k=>(rnd()-.5)*2*k;
+const PLANES=[];
+[[0,0,1],[1,0,0],[0,0,-1],[-1,0,0],[0,1,0],[0,-1,0]].forEach(n=>                       // big faces: same order as SECTIONS
+  PLANES.push({n:new T.Vector3(n[0]+jit(.07),n[1]+jit(.07),n[2]+jit(.07)).normalize(), d:1.75+jit(.04)}));
+for(let a=0;a<3;a++) for(let b=a+1;b<3;b++) for(const sa of [-1,1]) for(const sb of [-1,1]){ // edge facets
+  const v=[jit(.12),jit(.12),jit(.12)]; v[a]+=sa; v[b]+=sb; PLANES.push({n:new T.Vector3(...v).normalize(), d:2.02+jit(.05)}); }
+for(let a=0;a<3;a++) for(const s0 of [-1,1]) for(const s1 of [-1,1]) for(const s2 of [-1,1]){ // rounding belt between big faces and corners
+  const v=[s1,s2]; v.splice(a,0,2*s0); PLANES.push({n:new T.Vector3(v[0]+jit(.2),v[1]+jit(.2),v[2]+jit(.2)).normalize(), d:2.06+jit(.04)}); }
+for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1])                       // corner facets
+  PLANES.push({n:new T.Vector3(x+jit(.15),y+jit(.15),z+jit(.15)).normalize(), d:2.2+jit(.05)});
+
+const CORN=[];                                   // vertices of the solid
+for(let a=0;a<PLANES.length;a++) for(let b=a+1;b<PLANES.length;b++) for(let c=b+1;c<PLANES.length;c++){
+  const A=PLANES[a],B=PLANES[b],C=PLANES[c], m=new T.Matrix3().set(A.n.x,A.n.y,A.n.z, B.n.x,B.n.y,B.n.z, C.n.x,C.n.y,C.n.z);
+  if(Math.abs(m.determinant())<1e-6) continue;
+  const v=new T.Vector3(A.d,B.d,C.d).applyMatrix3(m.clone().invert());
+  if(PLANES.every(q=>q.n.dot(v)<=q.d+1e-6) && !CORN.some(w=>w.distanceTo(v)<1e-5)) CORN.push(v);
 }
-const frostGrain = grainTex(256, 1600, 1, 2.5, 1.3, 11); frostGrain.repeat.set(2.5,2.5);
 
-/* Pink → gold gradient (from the reference): stops are painted into vertex colours */
-const BODY_STOPS  = [[0,'#c9558f'],[.35,'#e07fb0'],[.62,'#eba07e'],[1,'#d38a06']];
-const GLASS_STOPS = [[0,'#f39cc3'],[.42,'#f6d27a'],[1,'#f0ad00']];
+/* Colour: deep green → leaf green → yellow-green, as in the drawing */
+const GEM_STOPS=[[0,'#3f8f4a'],[.45,'#8cbd3e'],[1,'#d6d24a']];     // big faces: leaf green → lime → yellow
+const DARK_STOPS=[[0,'#173f3f'],[.5,'#1b5545'],[1,'#2e7a4c']];     // small facets: deep teal → forest green
 function grad(stops,t){
   t=Math.min(1,Math.max(0,t));
-  for(let k=1;k<stops.length;k++) if(t<=stops[k][0]){
-    const [t0,c0]=stops[k-1], [t1,c1]=stops[k];
-    return new T.Color(c0).lerp(new T.Color(c1),(t-t0)/(t1-t0));
-  }
+  for(let k=1;k<stops.length;k++) if(t<=stops[k][0]){ const [t0,c0]=stops[k-1],[t1,c1]=stops[k]; return new T.Color(c0).lerp(new T.Color(c1),(t-t0)/(t1-t0)); }
   return new T.Color(stops[stops.length-1][1]);
 }
-function paint(geo, fn){ // fn(x,y,z) -> Color, in whatever space the positions are given
-  const pos=geo.attributes.position, col=new Float32Array(pos.count*3);
-  for(let k=0;k<pos.count;k++){ const c=fn(pos.getX(k),pos.getY(k),pos.getZ(k)); col[k*3]=c.r; col[k*3+1]=c.g; col[k*3+2]=c.b; }
-  geo.setAttribute('color', new T.BufferAttribute(col,3));
-}
+const GD=new T.Vector3(.55,.62,.35).normalize();
 
-/* Cube body: soft satin, like the pink-gold ring — no metal shine */
-const satin = new T.MeshPhysicalMaterial({vertexColors:true, metalness:0, roughness:.6,
-  sheen:.35, sheenRoughness:.5, sheenColor:new T.Color('#ffd6e8'), envMapIntensity:.6});
-
-/* Flower glass: frosted, thick, glowing, with a fine grain */
-const frost = new T.MeshPhysicalMaterial({vertexColors:true, metalness:0, roughness:.48,
-  transmission:1, thickness:.9, ior:1.45, specularIntensity:.8,
-  normalMap:frostGrain, normalScale:new T.Vector2(.22,.22), envMapIntensity:1});
-
-/* Warm light box inside the cube: the glass glows from within */
-const glow = new T.MeshBasicMaterial({color:0xfff6e8});
-
-/* One flower per face: four rounded squares turned 45°, around a small gap */
-const PLATE=.05, SIDE=.88, CORNER=.16, HALF=SIDE/Math.SQRT2, GAP=.05, DIST=HALF+GAP;
-const DIRS=[[0,1],[1,0],[0,-1],[-1,0]];
-function roundSquarePts(side, r, cx, cy){ // rounded square rotated 45°, as a closed outline
-  const pts=[], h=side/2-r, rot=Math.PI/4;
-  [[1,1],[-1,1],[-1,-1],[1,-1]].forEach(([sx,sy],q)=>{
-    for(let k=0;k<=8;k++){
-      const a=q*Math.PI/2 + k/8*Math.PI/2, x=sx*h+r*Math.cos(a), y=sy*h+r*Math.sin(a);
-      pts.push(new T.Vector2(cx+x*Math.cos(rot)-y*Math.sin(rot), cy+x*Math.sin(rot)+y*Math.cos(rot)));
+const pos=[], nor=[], col=[], uv=[], FACE_OF_TRI=[], FACEINFO=[];
+PLANES.forEach((P0,pi)=>{
+  const vs=CORN.filter(v=>Math.abs(P0.n.dot(v)-P0.d)<1e-5); if(vs.length<3) return;
+  const c=vs.reduce((s,v)=>s.add(v),new T.Vector3()).divideScalar(vs.length);
+  const t1=new T.Vector3().subVectors(vs[0],c).normalize(), t2=new T.Vector3().crossVectors(P0.n,t1);
+  vs.sort((p,q)=>Math.atan2(t2.dot(p.clone().sub(c)),t1.dot(p.clone().sub(c)))-Math.atan2(t2.dot(q.clone().sub(c)),t1.dot(q.clone().sub(c))));
+  if(pi<6) FACEINFO[pi]={c, n:P0.n.clone()};
+  for(let k=0;k<vs.length;k++){
+    for(const v of [c, vs[k], vs[(k+1)%vs.length]]){
+      pos.push(v.x,v.y,v.z); nor.push(P0.n.x,P0.n.y,P0.n.z);
+      const g=grad(pi<6 ? GEM_STOPS : DARK_STOPS,(v.dot(GD)/2.3+1)/2);   // small facets sit in deep green shade, like in the drawing
+      col.push(g.r,g.g,g.b);
+      uv.push(t1.dot(v)*.42, t2.dot(v)*.42);
     }
-  });
-  return pts;
+    FACE_OF_TRI.push(pi<6 ? pi : -1);
+  }
+});
+const gemGeo=new T.BufferGeometry();
+gemGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+gemGeo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+gemGeo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+gemGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+
+/* Soft pastel grain, like the brush texture in the drawing */
+function grainMap(){
+  const N=512, c=document.createElement('canvas'); c.width=c.height=N; const g=c.getContext('2d'), img=g.createImageData(N,N);
+  for(let k=0;k<N*N;k++){ const v=235+(rnd()-.5)*40 - (rnd()<.05?28:0); img.data[k*4]=img.data[k*4+1]=img.data[k*4+2]=v; img.data[k*4+3]=255; }
+  g.putImageData(img,0,0);
+  g.globalAlpha=.07; g.strokeStyle='#ffffff'; g.lineWidth=1;            // faint fibres
+  for(let k=0;k<2200;k++){ const x=rnd()*N, y=rnd()*N, a=rnd()*Math.PI; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*6,y+Math.sin(a)*6); g.stroke(); }
+  const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.SRGBColorSpace; return t;
 }
-const plateShape = new T.Shape([new T.Vector2(-1.5,-1.5),new T.Vector2(1.5,-1.5),new T.Vector2(1.5,1.5),new T.Vector2(-1.5,1.5)]);
-DIRS.forEach(([ux,uy])=>plateShape.holes.push(new T.Path(roundSquarePts(SIDE+.05, CORNER+.025, ux*DIST, uy*DIST))));
-const plateGeo = new T.ExtrudeGeometry(plateShape,{depth:PLATE-.016,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:2,curveSegments:24});
+const gemMat=new T.MeshStandardMaterial({vertexColors:true, map:grainMap(), roughness:.93, metalness:0, envMapIntensity:.25});
 
 const cube = new T.Group(); scene.add(cube);
-const doors=[], faces=[];
-const ORIENT=[[0,0],[0,Math.PI/2],[0,Math.PI],[0,-Math.PI/2],[-Math.PI/2,0],[Math.PI/2,0]];
-
-ORIENT.forEach((o,fi)=>{
-  const face=new T.Group(); face.rotation.set(o[0],o[1],0,'YXZ');
-  const inner=new T.Group(); inner.position.z=1.5; face.add(inner);
-  const plate=new T.Mesh(plateGeo.clone(),satin); plate.userData.face=fi; inner.add(plate);
-  face.userData.petals=[];
-  DIRS.forEach(([ux,uy])=>{
-    const geo=new T.ExtrudeGeometry(new T.Shape(roundSquarePts(SIDE,CORNER,ux*DIST,uy*DIST)),
-      {depth:.06,bevelEnabled:true,bevelThickness:.075,bevelSize:.075,bevelOffset:-.075,bevelSegments:8,curveSegments:16});
-    paint(geo,(x,y)=>grad(GLASS_STOPS,((x*ux+y*uy)-(DIST-HALF))/(2*HALF)));   // pink at the centre, gold outside
-    const tip=DIST+HALF, door=new T.Group();                                    // hinge on the petal's outer tip
-    door.position.set(ux*tip, uy*tip, PLATE);
-    const m=new T.Mesh(geo,frost); m.position.set(-ux*tip,-uy*tip,-.03); door.add(m);
-    door.userData={face:fi, open:0, goal:0, axis:new T.Vector3(-uy,ux,0)};
-    m.userData.face=fi;
-    inner.add(door); doors.push(door); face.userData.petals.push(door);
-  });
-  cube.add(face); faces.push(face);
-});
-cube.add(new T.Mesh(new T.BoxGeometry(2.9,2.9,2.9),glow));
-/* One gradient across the whole body: pink top-left, gold bottom-right */
-(function(){
-  cube.updateMatrixWorld(true);
-  const D=new T.Vector3(-.55,.75,.4).normalize(), span=1.1*(Math.abs(D.x)+Math.abs(D.y)+Math.abs(D.z)), v=new T.Vector3();
-  cube.traverse(o=>{ if(o.isMesh && o.material===satin)
-    paint(o.geometry,(x,y,z)=>{ v.set(x,y,z).applyMatrix4(o.matrixWorld); return grad(BODY_STOPS,(1-v.dot(D)/span)/2); }); });
-})();
+const gem = new T.Mesh(gemGeo, gemMat); cube.add(gem);
 
 /* Мягкая тень под кубом */
 const shadow=(function(){
   const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
-  const gr=g.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,'rgba(40,46,56,.34)'); gr.addColorStop(.55,'rgba(40,46,56,.1)'); gr.addColorStop(1,'rgba(40,46,56,0)');
+  const gr=g.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,'rgba(38,72,48,.32)'); gr.addColorStop(.55,'rgba(38,72,48,.1)'); gr.addColorStop(1,'rgba(38,72,48,0)');
   g.fillStyle=gr; g.fillRect(0,0,256,256);
   const m=new T.Mesh(new T.PlaneGeometry(6.4,6.4), new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));
   m.rotation.x=-Math.PI/2; scene.add(m); return m;
 })();
 
 /* Состояние */
-cube.quaternion.setFromEuler(new T.Euler(.42,-.62,0));
+cube.quaternion.setFromEuler(new T.Euler(.38,-.34,0));
 let vx=0, vy=0, lastTouch=-1e5, goalQ=null, openFace=-1, wide=true, shiftX=0, shiftY=0;
 const qx=new T.Quaternion(), qy=new T.Quaternion(), AX=new T.Vector3(1,0,0), AY=new T.Vector3(0,1,0);
 function spin(dx,dy){ qy.setFromAxisAngle(AY,dx); qx.setFromAxisAngle(AX,dy); cube.quaternion.premultiply(qy).premultiply(qx); }
@@ -229,7 +196,6 @@ addEventListener('resize',resize); resize();
 const tLine=document.getElementById('tline'), tDot=document.getElementById('tdot'), tTxt=document.getElementById('ttxt');
 let hoverFace=-1, shownFace=-1, prog=0;
 const P=new T.Vector3(), toPx=v=>{ v.project(camera); return {x:(v.x+1)/2*innerWidth, y:(1-v.y)/2*innerHeight}; };
-const CORN=[]; for(const a of [-1,1]) for(const b of [-1,1]) for(const c of [-1,1]) CORN.push(new T.Vector3(a,b,c).multiplyScalar(1.5));
 function drawTag(){
   if(hoverFace!==shownFace && prog<.03){
     shownFace=hoverFace; prog=0;
@@ -239,8 +205,8 @@ function drawTag(){
   prog += (target-prog)*(target ? .07 : .22);
   if(shownFace<0 || prog<.003){ tLine.style.width=tLine.style.height='0'; tDot.style.opacity=tTxt.style.opacity=0; return; }
 
-  const face=faces[shownFace]; face.updateMatrixWorld(true);
-  const c=toPx(P.set(0,0,1.5).applyMatrix4(face.matrixWorld)), o=toPx(P.set(0,0,2.5).applyMatrix4(face.matrixWorld));
+  const F=FACEINFO[shownFace]; cube.updateMatrixWorld(true);
+  const c=toPx(P.copy(F.c).applyMatrix4(cube.matrixWorld)), o=toPx(P.copy(F.c).addScaledVector(F.n,1).applyMatrix4(cube.matrixWorld));
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const k of CORN){ const q=toPx(P.copy(k).applyMatrix4(cube.matrixWorld)); x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); y0=Math.min(y0,q.y); y1=Math.max(y1,q.y); }
   const nx=o.x-c.x, ny=o.y-c.y, W=innerWidth, H=innerHeight, M=20, ease=1-Math.pow(1-prog,3);
@@ -270,7 +236,7 @@ const ray=new T.Raycaster(), ndc=new T.Vector2();
 function pick(e){
   ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
   const hit=ray.intersectObjects(cube.children,true)[0];
-  const f = hit && hit.object.userData.face; return f!==undefined && f!==null && SECTIONS[f] ? f : -1;
+  const f = hit && hit.object===gem ? FACE_OF_TRI[hit.faceIndex] : -1; return f>=0 && SECTIONS[f] ? f : -1;
 }
 let down=null;
 canvas.addEventListener('pointerdown',e=>{ down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); goalQ=null; vx=vy=0; lastTouch=performance.now(); });
@@ -302,7 +268,6 @@ function frame(now){
   shadow.position.set(shiftX,-2.75,0);
   const lift = bob+shiftY*.6; shadow.scale.setScalar(1+lift*.35);
   shadow.material.opacity=Math.max(0,.85-lift*.9);
-  for(const d of doors){ const u=d.userData; if(Math.abs(u.goal-u.open)>.0005){ u.open+=(u.goal-u.open)*.09; d.quaternion.setFromAxisAngle(u.axis, u.open*.85); } }
   renderer.render(scene,camera);
   drawTag();
 }
