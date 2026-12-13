@@ -141,12 +141,13 @@ const GD=new T.Vector3(.55,.62,.35).normalize();
 const pos=[], nor=[], col=[], uv=[], FACE_OF_TRI=[], FACEINFO=[];
 const VIDEO_FACE=0, VIDEO_ASPECT=1280/1706;          // the looping animation sits on this big face (Illustration)
 const vpos=[], vnor=[], vuv=[];
+const GRASS_FACE=4;                                   // grass grows on this big face (Graphic Design)
 PLANES.forEach((P0,pi)=>{
   const vs=CORN.filter(v=>Math.abs(P0.n.dot(v)-P0.d)<1e-5); if(vs.length<3) return;
   const c=vs.reduce((s,v)=>s.add(v),new T.Vector3()).divideScalar(vs.length);
   const t1=new T.Vector3().subVectors(vs[0],c).normalize(), t2=new T.Vector3().crossVectors(P0.n,t1);
   vs.sort((p,q)=>Math.atan2(t2.dot(p.clone().sub(c)),t1.dot(p.clone().sub(c)))-Math.atan2(t2.dot(q.clone().sub(c)),t1.dot(q.clone().sub(c))));
-  if(pi<6) FACEINFO[pi]={c, n:P0.n.clone()};
+  if(pi<6) FACEINFO[pi]={c, n:P0.n.clone(), vs:vs.map(v=>v.clone())};
   if(pi===VIDEO_FACE){ // upright video, scaled to cover the whole face
     const up=new T.Vector3(0,1,0).addScaledVector(P0.n,-P0.n.y).normalize(), right=new T.Vector3().crossVectors(up,P0.n);
     const us=vs.map(v=>right.dot(v)), ws=vs.map(v=>up.dot(v));
@@ -162,6 +163,7 @@ PLANES.forEach((P0,pi)=>{
     for(const v of [c, vs[k], vs[(k+1)%vs.length]]){
       pos.push(v.x,v.y,v.z); nor.push(P0.n.x,P0.n.y,P0.n.z);
       const g=grad(pi<6 ? GEM_STOPS : DARK_STOPS,(v.dot(GD)/2.3+1)/2);   // small facets sit in deep green shade, like in the drawing
+      if(pi===GRASS_FACE) g.set('#24401b');            // dark soil-green under the grass
       col.push(g.r,g.g,g.b);
       uv.push(t1.dot(v)*.3, t2.dot(v)*.3);
     }
@@ -209,6 +211,66 @@ vgeo.setAttribute('position',new T.Float32BufferAttribute(vpos,3));
 vgeo.setAttribute('normal',new T.Float32BufferAttribute(vnor,3));
 vgeo.setAttribute('uv',new T.Float32BufferAttribute(vuv,2));
 const vmesh=new T.Mesh(vgeo,new T.MeshBasicMaterial({map:vtex, toneMapped:false})); cube.add(vmesh);
+
+/* Grass on the Graphic Design face: thousands of short instanced blades, swaying in a soft wind */
+const grassU={uTime:{value:0}};
+const grass=(function(){
+  const F=FACEINFO[GRASS_FACE], q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),F.n), qi=q.clone().invert();
+  const poly=F.vs.map(v=>{ const l=v.clone().sub(F.c).applyQuaternion(qi).multiplyScalar(.97); return [l.x,l.z]; });
+  const inside=(x,z)=>{ let r=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,zi]=poly[i],[xj,zj]=poly[j];
+    if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi) r=!r; } return r; };
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; poly.forEach(([x,z])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);});
+
+  // one blade: tapered, slightly curved strip, 4 segments, both sides; colour darkens toward the root
+  const SEG=4, P=[], C=[], N=[], U=[], I=[];
+  const root=new T.Color('#1d3a12'), mid=new T.Color('#4a7a24'), tip=new T.Color('#8fc24f');
+  for(let k=0;k<=SEG;k++){
+    const y=k/SEG, w=.5*Math.pow(1-y,.85)*(k===SEG?0:1), bend=y*y*.35;
+    const col=y<.5 ? root.clone().lerp(mid,y/.5) : mid.clone().lerp(tip,(y-.5)/.5);
+    for(const sx of [-1,1]){ P.push(sx*w,y,bend); C.push(col.r,col.g,col.b); N.push(0,.85,.5); U.push((sx+1)/2,y); }
+  }
+  for(let k=0;k<SEG;k++){ const a=k*2,b=a+1,c=a+2,d=a+3; I.push(a,b,d, a,d,c, a,d,b, a,c,d); }   // front + back
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(P,3)); g.setAttribute('color',new T.Float32BufferAttribute(C,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(N,3));  g.setAttribute('uv',new T.Float32BufferAttribute(U,2)); g.setIndex(I);
+
+  const mat=new T.MeshStandardMaterial({vertexColors:true, roughness:.78, metalness:0, envMapIntensity:.6});
+  mat.onBeforeCompile=sh=>{
+    sh.uniforms.uTime=grassU.uTime;
+    sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+      vec4 mvPosition = vec4(transformed,1.0);
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition;
+      #endif
+      float h = uv.y*uv.y;
+      vec2 p = mvPosition.xz;
+      float gust = .55 + .45*sin(uTime*.55 + p.x*1.3 + p.y*.6);              // slow waves of wind across the patch
+      float sway = sin(uTime*1.9 + p.x*6.0 + p.y*3.0)*.6 + sin(uTime*3.3 + p.x*13.0 - p.y*9.0)*.18;
+      float bendAmt = (sway*.45 + .55) * gust * .055;
+      mvPosition.x += bendAmt * h;
+      mvPosition.z += bendAmt * .35 * h;
+      mvPosition.y -= abs(bendAmt) * h * .35;
+      mvPosition = modelViewMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;`);
+  };
+
+  const COUNT = innerWidth<720 ? 9000 : 18000;
+  const mesh=new T.InstancedMesh(g,mat,COUNT), M=new T.Matrix4(), Q=new T.Quaternion(), E=new T.Euler(), S=new T.Vector3(), Pp=new T.Vector3(), tint=new T.Color();
+  let n=0, guard=0;
+  while(n<COUNT && guard++<COUNT*20){
+    const x=x0+Math.random()*(x1-x0), z=z0+Math.random()*(z1-z0); if(!inside(x,z)) continue;
+    const ht=.07+Math.random()*.09 + (Math.random()<.08 ? .05 : 0);         // short, with the odd taller blade
+    E.set((Math.random()-.5)*.5, Math.random()*Math.PI*2, (Math.random()-.5)*.5);
+    Q.setFromEuler(E); S.set(.011+Math.random()*.008, ht, ht*.6);
+    M.compose(Pp.set(x,-.004,z),Q,S); mesh.setMatrixAt(n,M);
+    tint.setHSL(.24+Math.random()*.07, .45+Math.random()*.25, .4+Math.random()*.16); // natural variety: yellowish to blue-green
+    mesh.setColorAt(n, tint.multiplyScalar(2.1)); n++;
+  }
+  mesh.count=n; mesh.instanceMatrix.needsUpdate=true; mesh.instanceColor.needsUpdate=true;
+  mesh.frustumCulled=false; mesh.raycast=()=>{};          // never block the pointer
+  const holder=new T.Group(); holder.position.copy(F.c); holder.quaternion.copy(q); holder.add(mesh); cube.add(holder);
+  return mesh;
+})();
 
 /* Мягкая тень под кубом */
 const shadow=(function(){
@@ -309,6 +371,7 @@ function frame(now){
   shadow.position.set(shiftX,-2.75,0);
   const lift = bob+shiftY*.6; shadow.scale.setScalar(1+lift*.35);
   shadow.material.opacity=Math.max(0,.85-lift*.9);
+  grassU.uTime.value = now*.001;
   renderer.render(scene,camera);
   drawTag();
 }
