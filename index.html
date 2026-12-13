@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 </style>
 <a class="social" id="social" href="https://www.instagram.com/" target="_blank" rel="noopener">The person behind the work ↗</a>
 <header class="top caps">
-  <span class="who" id="who">Ольга Манусариду</span>
+  <span class="who" id="who">Olga Manousaridou</span>
   <span class="what">Portfolio</span>
 </header>
 
@@ -64,12 +64,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   <div class="txt" id="ttxt"><h2 id="ttitle"></h2><p id="tabout"></p></div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 /* ---------- Content: edit here ---------- */
-const OWNER = 'Ольга Манусариду';
+const OWNER = 'Olga Manousaridou';
 const SECTIONS = [  // one chapter per cube face
   {name:'Illustration',   about:'Characters, worlds and editorial pictures, drawn by hand and digitally.'},
   {name:'Motion Design',  about:'Animation that gives ideas rhythm, weight and timing.'},
@@ -98,7 +98,12 @@ const camera = new T.PerspectiveCamera(30, 1, .1, 100);
 
 /* Environment for reflections: neutral studio room */
 { const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(renderer), .04).texture; pm.dispose(); }
+{ const c=document.createElement('canvas'); c.width=4; c.height=512; const g=c.getContext('2d'), gr=g.createLinearGradient(0,0,0,512);
+  gr.addColorStop(0,'#f7f2e9'); gr.addColorStop(.55,'#f0e7d8'); gr.addColorStop(1,'#e8dcc7'); g.fillStyle=gr; g.fillRect(0,0,4,512);
+  const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; scene.background=t; }
 scene.add(new T.HemisphereLight(0xeef5cf, 0x1d4238, .9));
+const rimA=new T.DirectionalLight(0xffc6a8, 1.6); rimA.position.set(-7,2,3); scene.add(rimA);   // peach glint from the left
+const rimB=new T.DirectionalLight(0x9fe8ff, 1.6); rimB.position.set(7,-1,2);  scene.add(rimB);   // aqua glint from the right
 const key = new T.DirectionalLight(0xfff2d2, 2.8); key.position.set(2.5,4.5,9); scene.add(key);
 
 /* Faceted gem, deliberately uneven like the drawing.
@@ -139,6 +144,8 @@ function grad(stops,t){
 const GD=new T.Vector3(.55,.62,.35).normalize();
 
 const pos=[], nor=[], col=[], uv=[], FACE_OF_TRI=[], FACEINFO=[];
+const PEARL_STOPS=[[0,'#fff4ec'],[.25,'#ffc7ae'],[.5,'#86e4dc'],[.74,'#8cc6f2'],[1,'#d2bcff']]; // white → peach → aqua → sky → lilac
+let grassTri0=-1, grassTri1=-1;
 const VIDEO_FACE=0, VIDEO_ASPECT=1280/1706;          // the looping animation sits on this big face (Illustration)
 const vpos=[], vnor=[], vuv=[];
 const GRASS_FACE=4;                                   // grass grows on this big face (Graphic Design)
@@ -159,16 +166,18 @@ PLANES.forEach((P0,pi)=>{
     }
     return;
   }
+  if(pi===GRASS_FACE) grassTri0=FACE_OF_TRI.length;
   for(let k=0;k<vs.length;k++){
     for(const v of [c, vs[k], vs[(k+1)%vs.length]]){
       pos.push(v.x,v.y,v.z); nor.push(P0.n.x,P0.n.y,P0.n.z);
-      const g=grad(pi<6 ? GEM_STOPS : DARK_STOPS,(v.dot(GD)/2.3+1)/2);   // small facets sit in deep green shade, like in the drawing
+      const g=grad(PEARL_STOPS,(v.dot(GD)/2.3+1)/2);   // small facets sit in deep green shade, like in the drawing
       if(pi===GRASS_FACE) g.set('#24401b');            // dark soil-green under the grass
       col.push(g.r,g.g,g.b);
       uv.push(t1.dot(v)*.3, t2.dot(v)*.3);
     }
     FACE_OF_TRI.push(pi<6 ? pi : -1);
   }
+  if(pi===GRASS_FACE) grassTri1=FACE_OF_TRI.length;
 });
 const gemGeo=new T.BufferGeometry();
 gemGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -195,10 +204,20 @@ function grainMap(){ // pencil hatching: soft diagonal strokes over paper grain,
     for(let q=0;q<n;q++) stroke(dark, dx+q*gap*.7, dy+q*gap*.7); }
   const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.SRGBColorSpace; t.anisotropy=8; return t;
 }
-const gemMat=new T.MeshStandardMaterial({vertexColors:true, map:grainMap(), roughness:.93, metalness:0, envMapIntensity:.25});
+const soilMat=new T.MeshStandardMaterial({vertexColors:true, map:grainMap(), roughness:.93, metalness:0, envMapIntensity:.25});
+/* Light, blurred (not milky) glass with a pearly thin-film shimmer */
+const pearlMat=new T.MeshPhysicalMaterial({vertexColors:true, metalness:0, roughness:.2,
+  transmission:1, thickness:2, dispersion:6, ior:1.46, attenuationColor:new T.Color('#f4fbff'), attenuationDistance:3,
+  iridescence:1, iridescenceIOR:1.4, iridescenceThicknessRange:[260,900],
+  clearcoat:1, clearcoatRoughness:.08, specularIntensity:1, envMapIntensity:1.7,
+});
+const TRIS=FACE_OF_TRI.length;
+gemGeo.addGroup(0, grassTri0*3, 0);
+gemGeo.addGroup(grassTri0*3, (grassTri1-grassTri0)*3, 1);
+gemGeo.addGroup(grassTri1*3, (TRIS-grassTri1)*3, 0);
 
 const cube = new T.Group(); scene.add(cube);
-const gem = new T.Mesh(gemGeo, gemMat); cube.add(gem);
+const gem = new T.Mesh(gemGeo, [pearlMat, soilMat]); cube.add(gem);
 
 /* Looping animation on the video face */
 const vid=document.createElement('video');
@@ -213,7 +232,7 @@ vgeo.setAttribute('uv',new T.Float32BufferAttribute(vuv,2));
 const vmesh=new T.Mesh(vgeo,new T.MeshBasicMaterial({map:vtex, toneMapped:false})); cube.add(vmesh);
 
 /* Grass on the Graphic Design face: thousands of short instanced blades, swaying in a soft wind */
-const grassU={uTime:{value:0}};
+const grassU={uTime:{value:0}}, flowers=[];
 const grass=(function(){
   const F=FACEINFO[GRASS_FACE], q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),F.n), qi=q.clone().invert();
   const poly=F.vs.map(v=>{ const l=v.clone().sub(F.c).applyQuaternion(qi).multiplyScalar(.97); return [l.x,l.z]; });
@@ -259,7 +278,7 @@ const grass=(function(){
   let n=0, guard=0;
   while(n<COUNT && guard++<COUNT*20){
     const x=x0+Math.random()*(x1-x0), z=z0+Math.random()*(z1-z0); if(!inside(x,z)) continue;
-    const ht=.07+Math.random()*.09 + (Math.random()<.08 ? .05 : 0);         // short, with the odd taller blade
+    const ht=.11+Math.random()*.11 + (Math.random()<.08 ? .06 : 0);         // fairly short, with the odd taller blade
     E.set((Math.random()-.5)*.5, Math.random()*Math.PI*2, (Math.random()-.5)*.5);
     Q.setFromEuler(E); S.set(.011+Math.random()*.008, ht, ht*.6);
     M.compose(Pp.set(x,-.004,z),Q,S); mesh.setMatrixAt(n,M);
@@ -269,6 +288,26 @@ const grass=(function(){
   mesh.count=n; mesh.instanceMatrix.needsUpdate=true; mesh.instanceColor.needsUpdate=true;
   mesh.frustumCulled=false; mesh.raycast=()=>{};          // never block the pointer
   const holder=new T.Group(); holder.position.copy(F.c); holder.quaternion.copy(q); holder.add(mesh); cube.add(holder);
+
+  /* Minimal glass flowers: a thin stem and five clear, iridescent petals */
+  const petalMats=['#ffe1ea','#e3f6ff','#fff0dc','#efe6ff'].map(c=>new T.MeshPhysicalMaterial({color:c, metalness:0, roughness:.12,
+    transmission:.82, thickness:.08, ior:1.5, dispersion:4, iridescence:1, iridescenceIOR:1.4, iridescenceThicknessRange:[260,820],
+    sheen:1, sheenColor:new T.Color('#ffffff'), sheenRoughness:.3, specularIntensity:1, envMapIntensity:1.8,
+    emissive:new T.Color(c), emissiveIntensity:.12}));
+  const heartMat=new T.MeshPhysicalMaterial({color:'#fff3d6', metalness:0, roughness:.25, transmission:.9, thickness:.04, ior:1.5, iridescence:.6});
+  const stemMat=new T.MeshStandardMaterial({color:'#3f6e25', roughness:.7});
+  const petalGeo=new T.SphereGeometry(.05,22,12); petalGeo.scale(1,.26,.6); petalGeo.translate(.048,0,0);
+  const heartGeo=new T.SphereGeometry(.02,14,10);
+  for(let k=0, tries=0; k<18 && tries<2000; tries++){
+    const x=x0+Math.random()*(x1-x0), z=z0+Math.random()*(z1-z0); if(!inside(x*1.12,z*1.12)) continue;
+    const h=.27+Math.random()*.13, pm=petalMats[k%petalMats.length], fl=new T.Group(); fl.position.set(x,0,z);
+    const stem=new T.Mesh(new T.CylinderGeometry(.004,.006,h,6), stemMat); stem.position.y=h/2; fl.add(stem);
+    const head=new T.Group(); head.position.y=h; head.rotation.set((Math.random()-.5)*.6, Math.random()*6.3, (Math.random()-.5)*.6);
+    for(let i=0;i<5;i++){ const pt=new T.Mesh(petalGeo,pm); pt.rotation.set(0,i/5*Math.PI*2,.45); head.add(pt); }
+    head.add(new T.Mesh(heartGeo,heartMat)); fl.add(head);
+    fl.userData.phase=Math.random()*6.3; fl.traverse(o=>o.raycast=()=>{});
+    holder.add(fl); flowers.push(fl); k++;
+  }
   return mesh;
 })();
 
@@ -372,6 +411,8 @@ function frame(now){
   const lift = bob+shiftY*.6; shadow.scale.setScalar(1+lift*.35);
   shadow.material.opacity=Math.max(0,.85-lift*.9);
   grassU.uTime.value = now*.001;
+  for(const f of flowers){ const t=now*.001, p=f.userData.phase, gust=.55+.45*Math.sin(t*.55+f.position.x*1.3+f.position.z*.6);
+    f.rotation.z=Math.sin(t*1.9+p)*.07*gust; f.rotation.x=Math.sin(t*1.4+p*1.7)*.035*gust; }
   renderer.render(scene,camera);
   drawTag();
 }
