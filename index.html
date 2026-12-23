@@ -3,420 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portfolio</title>
+<title>Olga Manousaridou – Portfolio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Plan: one quiet sheet of cool paper, one loud object (the cube). Type is thin and wide like the engraving on the bookmark. Single theme by choice. */
-:root{
-  color-scheme:light;
-  --paper:#ffffff; --sheet:#f7f8f9; --ink:#22262b; --mute:#7b838c; --line:#d3d7dc; --glass:#e8432e;
-  --display:"Lora",Georgia,"Times New Roman",serif;
-  --body:"Figtree","Helvetica Neue",Arial,sans-serif;
-}
+:root{color-scheme:light;--paper:#f5eee1;--ink:#1d2b28;--display:"Instrument Sans",Arial,sans-serif;--body:var(--display);--mono:"DM Mono",monospace}
+:root.inv{color-scheme:dark;--paper:#14211f;--ink:#f5eee1}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:linear-gradient(172deg,#f7f2e9 0%,#f0e7d8 55%,#e8dcc7 100%) fixed;color:var(--ink);font:400 15px/1.5 var(--body);overflow:hidden}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-.caps{font-family:var(--display);font-weight:400;letter-spacing:.32em;text-transform:uppercase}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{display:grid;grid-template-rows:auto 1fr auto;min-height:100dvh;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--body);transition:background .4s,color .4s}
+a,button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:none;cursor:pointer}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+[hidden]{display:none!important}
+header,footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 28px;padding:20px 28px}
+.name{font:500 22px/1.2 var(--display)}
+nav,footer,.mail,dt,#close{font:400 13px/1.5 var(--mono)}
+nav{display:flex;gap:22px;margin-right:auto}
+nav a,footer button,.mail{border-bottom:1px solid transparent;padding:4px 0}
+nav a[aria-current],nav a:hover,footer button:hover,.mail:hover{border-color:currentColor}
+main{min-height:0;display:grid}
+.screen{display:flex;min-height:0;height:100%}
+.leaf{position:relative;flex:1 1 0;min-width:0;overflow:hidden;color:var(--on);background:var(--c);transition:flex-grow .65s cubic-bezier(.2,.8,.2,1)}
+.leaf:hover,.leaf:focus-within{flex-grow:1.7}
+.leaf svg,.pic svg,.pic video{position:absolute;inset:0;width:100%;height:100%}
+.pic video{object-fit:cover}
+.leaf>button{position:absolute;inset:0;z-index:2;width:100%;outline-offset:-8px}
+.leaf>button span{position:absolute;left:50%;bottom:28px;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);font:400 clamp(24px,2.5vw,38px)/1 var(--display);white-space:nowrap}
+#project{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);min-height:0;height:100%}
+.pic{position:relative;overflow:hidden;background:var(--c);min-height:0}
+.info{display:flex;flex-direction:column;gap:28px;padding:28px;overflow:auto}
+.info h1{margin:0;font:500 clamp(38px,4.4vw,68px)/1 var(--display);letter-spacing:-.03em}
+.info p{margin:0;max-width:40ch;font-size:18px}
+.info dl{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:auto 0 0}
+.info dt{opacity:.75}.info dd{margin:2px 0 0}
+#close{align-self:flex-end;border-bottom:1px solid;padding:4px 0}
+#about{padding:6vh 28px;align-content:center;display:grid;gap:28px}
+#about h1{margin:0;max-width:18ch;font:400 clamp(38px,6vw,84px)/1.08 var(--display);text-wrap:balance}
+#about p{margin:0;max-width:56ch;font-size:19px}
+@media(max-width:720px){
+ header,footer{padding:16px 20px}.name{width:100%}
+ .screen{flex-direction:column;min-height:600px}
+ .leaf>button span{writing-mode:horizontal-tb;transform:translateY(50%);left:20px;bottom:50%}
+ #project{grid-template-columns:1fr;grid-template-rows:55vh auto;height:auto}.info{padding:20px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-
-<style>
-#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-#stage.drag{cursor:grabbing}
-#stage.hit{cursor:pointer}
-</style>
-<canvas id="stage" aria-label="Faceted green ball. Turn it with the mouse or a finger; hover a large face to see its chapter."></canvas>
-
-<style>
-.top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:26px 32px;pointer-events:none;font-size:12px}
-.top .who{font-size:17px;text-transform:none;letter-spacing:.04em}
-.top .what{color:var(--mute)}
-@media (max-width:720px){.top{padding:18px 20px}.top .what{display:none}}
-</style>
-<style>
-.social{position:fixed;left:32px;bottom:26px;font:400 14px/1.4 var(--body);color:var(--ink);text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:2px;transition:opacity .2s}
-.social:hover{opacity:.55}
-@media (max-width:720px){.social{left:20px;bottom:18px}}
-</style>
-<a class="social" id="social" href="https://www.instagram.com/" target="_blank" rel="noopener">The person behind the work ↗</a>
-<header class="top caps">
-  <span class="who" id="who">Olga Manousaridou</span>
-  <span class="what">Portfolio</span>
+<header>
+  <a class="name" href="#work">Olga Manousaridou</a>
+  <nav aria-label="Main"><a href="#work">Work</a><a href="#about">About</a></nav>
+  <a class="mail" id="mail"></a>
 </header>
-
-
-<style>
-/* Hover label: a thin line drawn out from the face, chapter above it */
-.tag{position:fixed;inset:0;pointer-events:none}
-.tag i{position:absolute;display:block;background:var(--ink)}
-.tag .dot{width:5px;height:5px;border-radius:50%;margin:-2px 0 0 -2px}
-.tag .txt{position:absolute;width:250px}
-.tag h2{margin:0 0 6px;font:400 26px/1.1 var(--display);letter-spacing:.01em}
-.tag p{margin:0;font:400 14px/1.45 var(--body);color:#4f565e}
-</style>
-<div class="tag" id="tag" aria-live="polite">
-  <i class="line" id="tline"></i><i class="dot" id="tdot"></i>
-  <div class="txt" id="ttxt"><h2 id="ttitle"></h2><p id="tabout"></p></div>
-</div>
-
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script type="module">
-import * as THREE from 'three';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+<main>
+  <section class="screen" id="screen" aria-label="Work"></section>
+  <section id="project" aria-labelledby="ptitle" hidden>
+    <div class="pic" id="ppic"></div>
+    <div class="info"><a id="close" href="#work">Close ×</a><h1 id="ptitle"></h1><p id="pabout"></p><dl id="pmeta"></dl></div>
+  </section>
+  <section id="about" hidden>
+    <h1>Pictures, motion and stories.</h1>
+    <p>I’m Olga Manousaridou. I work across illustration, motion design, graphic design and storytelling, with AI as part of the craft.</p>
+  </section>
+</main>
+<footer>
+  <button id="invert" aria-pressed="false">Invert colors</button>
+  <button id="sound" aria-pressed="false">Sound: off</button>
+</footer>
+<script>
 /* ---------- Content: edit here ---------- */
-const OWNER = 'Olga Manousaridou';
-const SECTIONS = [  // one chapter per cube face
-  {name:'Illustration',   about:'Characters, worlds and editorial pictures, drawn by hand and digitally.'},
-  {name:'Motion Design',  about:'Animation that gives ideas rhythm, weight and timing.'},
-  {name:'AI',             about:'Experiments with generative tools as part of the craft.'},
-  {name:'Storytelling',   about:'Turning ideas into stories people remember.'},
-  {name:'Graphic Design', about:'Identities, layouts and type with a clear, quiet voice.'},
-  {name:'Mindset',        about:'How I think, work and stay curious.'}
+const EMAIL='krasna.devica.ola@gmail.com';
+// optional per chapter: image:'media/…', video:'media/…', meta:{Year:'…', Client:'…', Tools:'…'}
+const CHAPTERS=[
+ {name:'Illustration',about:'Characters, worlds and editorial pictures, drawn by hand and digitally.',c:'#1a3f4c',on:'#fff',video:'media/crowd-loop.mp4'},
+ {name:'Motion Design',about:'Animation that gives ideas rhythm, weight and timing.',c:'#1f6549',on:'#fff'},
+ {name:'AI',about:'Experiments with generative tools as part of the craft.',c:'#8cbd3e',on:'#14211f'},
+ {name:'Storytelling',about:'Turning ideas into stories people remember.',c:'#d6d24a',on:'#14211f'},
+ {name:'Graphic Design',about:'Identities, layouts and type with a clear, quiet voice.',c:'#ffb698',on:'#14211f'},
+ {name:'Mindset',about:'How I think, work and stay curious.',c:'#8cc6f2',on:'#14211f'}
 ];
-const INSTAGRAM = 'https://www.instagram.com/';   // put the profile link here
-/* ------------------------------------------------ */
+/* ---------------------------------------- */
+const $=id=>document.getElementById(id), el=(t,p={})=>Object.assign(document.createElement(t),p);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('mail').textContent=EMAIL; $('mail').href='mailto:'+EMAIL;
 
-document.getElementById('who').textContent = OWNER;
-document.getElementById('social').href = INSTAGRAM;
-const T = THREE, TAU = Math.PI*2;
-const canvas = document.getElementById('stage');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-const renderer = new T.WebGLRenderer({canvas, antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
-renderer.outputColorSpace = T.SRGBColorSpace;
-renderer.toneMapping = T.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1;
-
-const scene = new T.Scene();
-const camera = new T.PerspectiveCamera(30, 1, .1, 100);
-
-/* Environment for reflections: neutral studio room */
-{ const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(renderer), .04).texture; pm.dispose(); }
-{ const c=document.createElement('canvas'); c.width=4; c.height=512; const g=c.getContext('2d'), gr=g.createLinearGradient(0,0,0,512);
-  gr.addColorStop(0,'#f7f2e9'); gr.addColorStop(.55,'#f0e7d8'); gr.addColorStop(1,'#e8dcc7'); g.fillStyle=gr; g.fillRect(0,0,4,512);
-  const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; scene.background=t; }
-scene.add(new T.HemisphereLight(0xeef5cf, 0x1d4238, .9));
-const rimA=new T.DirectionalLight(0xffc6a8, 1.6); rimA.position.set(-7,2,3); scene.add(rimA);   // peach glint from the left
-const rimB=new T.DirectionalLight(0x9fe8ff, 1.6); rimB.position.set(7,-1,2);  scene.add(rimB);   // aqua glint from the right
-const key = new T.DirectionalLight(0xfff2d2, 2.8); key.position.set(2.5,4.5,9); scene.add(key);
-
-/* Faceted gem, deliberately uneven like the drawing.
-   Start from 6 big, tilted faces (one per chapter), then slice off corners and edges one by one,
-   each cut a different size, so no two sides look alike. */
-let seed=23; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, jit=k=>(rnd()-.5)*2*k;
-function solidVerts(planes){
-  const out=[];
-  for(let a=0;a<planes.length;a++) for(let b=a+1;b<planes.length;b++) for(let c=b+1;c<planes.length;c++){
-    const A=planes[a],B=planes[b],C=planes[c], m=new T.Matrix3().set(A.n.x,A.n.y,A.n.z, B.n.x,B.n.y,B.n.z, C.n.x,C.n.y,C.n.z);
-    if(Math.abs(m.determinant())<1e-6) continue;
-    const v=new T.Vector3(A.d,B.d,C.d).applyMatrix3(m.clone().invert());
-    if(planes.every(q=>q.n.dot(v)<=q.d+1e-6) && !out.some(w=>w.distanceTo(v)<1e-5)) out.push(v);
-  }
-  return out;
+let seed=11; const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function facets(){ // uneven cut-glass triangles, tinted lighter or darker than the leaf
+  const X=3,Y=5,p=[]; let s='';
+  for(let y=0;y<=Y;y++)for(let x=0;x<=X;x++)p.push([(x+(x%X?rnd()*.7-.35:0))*100/X,(y+(y%Y?rnd()*.7-.35:0))*100/Y]);
+  const tri=(...i)=>s+=`<polygon points="${i.map(k=>p[k].join()).join(' ')}" fill="${rnd()>.5?'#fff':'#000'}" opacity="${(rnd()*.13).toFixed(3)}"/>`;
+  for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const a=y*(X+1)+x,b=a+1,c=a+X+1,d=c+1;tri(a,b,c);tri(b,d,c)}
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${s}</svg>`;
 }
-const PLANES=[];
-[[0,0,1,1.84],[1,0,0,1.7],[0,0,-1,1.74],[-1,0,0,1.8],[0,1,0,1.72],[0,-1,0,1.76]].forEach(([x,y,z,d])=>  // big faces: same order as SECTIONS
-  PLANES.push({n:new T.Vector3(x+jit(.15),y+jit(.15),z+jit(.15)).normalize(), d}));
-let CORN=solidVerts(PLANES);
-const CUTS=[];
-for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1]) CUTS.push([x+jit(.5),y+jit(.5),z+jit(.5)]);   // every corner
-for(let a=0;a<3;a++) for(let b=a+1;b<3;b++) for(const sa of [-1,1]) for(const sb of [-1,1]){ const v=[jit(.35),jit(.35),jit(.35)]; v[a]+=sa; v[b]+=sb; CUTS.push(v); } // every edge
-CUTS.forEach(v=>{
-  const n=new T.Vector3(...v).normalize(), h=Math.max(...CORN.map(w=>n.dot(w)));
-  PLANES.push({n, d:h-(.32+rnd()*.3)});       // uneven bite out of the solid
-  CORN=solidVerts(PLANES);
+const slug=ch=>'work/'+ch.name.toLowerCase().replaceAll(' ','-');
+CHAPTERS.forEach((ch,i)=>{
+  const leaf=el('article',{className:'leaf',innerHTML:facets()});
+  leaf.style.setProperty('--c',ch.c); leaf.style.setProperty('--on',ch.on);
+  const b=el('button'); b.append(el('span',{textContent:ch.name}));
+  b.onclick=()=>{note(i,.12);location.hash=slug(ch)};
+  b.onpointerenter=()=>note(i,.05);
+  leaf.append(b); $('screen').append(leaf);
 });
-
-/* Colour: deep green → leaf green → yellow-green, as in the drawing */
-const GEM_STOPS=[[0,'#3f8f4a'],[.45,'#8cbd3e'],[1,'#d6d24a']];     // big faces: leaf green → lime → yellow
-const DARK_STOPS=[[0,'#1a3f4c'],[.5,'#1d5a49'],[1,'#2f7d4d']];     // small facets: deep teal → forest green
-function grad(stops,t){
-  t=Math.min(1,Math.max(0,t));
-  for(let k=1;k<stops.length;k++) if(t<=stops[k][0]){ const [t0,c0]=stops[k-1],[t1,c1]=stops[k]; return new T.Color(c0).lerp(new T.Color(c1),(t-t0)/(t1-t0)); }
-  return new T.Color(stops[stops.length-1][1]);
-}
-const GD=new T.Vector3(.55,.62,.35).normalize();
-
-const pos=[], nor=[], col=[], uv=[], FACE_OF_TRI=[], FACEINFO=[];
-const PEARL_STOPS=[[0,'#fff4ec'],[.25,'#ffc7ae'],[.5,'#86e4dc'],[.74,'#8cc6f2'],[1,'#d2bcff']]; // white → peach → aqua → sky → lilac
-let grassTri0=-1, grassTri1=-1;
-const VIDEO_FACE=0, VIDEO_ASPECT=1280/1706;          // the looping animation sits on this big face (Illustration)
-const vpos=[], vnor=[], vuv=[];
-const GRASS_FACE=4;                                   // grass grows on this big face (Graphic Design)
-PLANES.forEach((P0,pi)=>{
-  const vs=CORN.filter(v=>Math.abs(P0.n.dot(v)-P0.d)<1e-5); if(vs.length<3) return;
-  const c=vs.reduce((s,v)=>s.add(v),new T.Vector3()).divideScalar(vs.length);
-  const t1=new T.Vector3().subVectors(vs[0],c).normalize(), t2=new T.Vector3().crossVectors(P0.n,t1);
-  vs.sort((p,q)=>Math.atan2(t2.dot(p.clone().sub(c)),t1.dot(p.clone().sub(c)))-Math.atan2(t2.dot(q.clone().sub(c)),t1.dot(q.clone().sub(c))));
-  if(pi<6) FACEINFO[pi]={c, n:P0.n.clone(), vs:vs.map(v=>v.clone())};
-  if(pi===VIDEO_FACE){ // upright video, scaled to cover the whole face
-    const up=new T.Vector3(0,1,0).addScaledVector(P0.n,-P0.n.y).normalize(), right=new T.Vector3().crossVectors(up,P0.n);
-    const us=vs.map(v=>right.dot(v)), ws=vs.map(v=>up.dot(v));
-    const u0=Math.min(...us), u1=Math.max(...us), w0=Math.min(...ws), w1=Math.max(...ws);
-    const W=Math.max(u1-u0,(w1-w0)*VIDEO_ASPECT), H=W/VIDEO_ASPECT, cu=(u0+u1)/2, cw=(w0+w1)/2;
-    for(let k=0;k<vs.length;k++) for(const v of [c, vs[k], vs[(k+1)%vs.length]]){
-      vpos.push(v.x,v.y,v.z); vnor.push(P0.n.x,P0.n.y,P0.n.z);
-      vuv.push((right.dot(v)-cu)/W+.5, (up.dot(v)-cw)/H+.5);
-    }
-    return;
-  }
-  if(pi===GRASS_FACE) grassTri0=FACE_OF_TRI.length;
-  for(let k=0;k<vs.length;k++){
-    for(const v of [c, vs[k], vs[(k+1)%vs.length]]){
-      pos.push(v.x,v.y,v.z); nor.push(P0.n.x,P0.n.y,P0.n.z);
-      const g=grad(PEARL_STOPS,(v.dot(GD)/2.3+1)/2);   // small facets sit in deep green shade, like in the drawing
-      if(pi===GRASS_FACE) g.set('#24401b');            // dark soil-green under the grass
-      col.push(g.r,g.g,g.b);
-      uv.push(t1.dot(v)*.3, t2.dot(v)*.3);
-    }
-    FACE_OF_TRI.push(pi<6 ? pi : -1);
-  }
-  if(pi===GRASS_FACE) grassTri1=FACE_OF_TRI.length;
-});
-const gemGeo=new T.BufferGeometry();
-gemGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-gemGeo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
-gemGeo.setAttribute('color',new T.Float32BufferAttribute(col,3));
-gemGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-
-/* Soft pastel grain, like the brush texture in the drawing */
-function grainMap(){ // pencil hatching: soft diagonal strokes over paper grain, tiles seamlessly
-  const N=512, c=document.createElement('canvas'); c.width=c.height=N; const g=c.getContext('2d'), img=g.createImageData(N,N);
-  for(let k=0;k<N*N;k++){ const v=238+(rnd()-.5)*22; img.data[k*4]=img.data[k*4+1]=img.data[k*4+2]=v; img.data[k*4+3]=255; }
-  g.putImageData(img,0,0); g.lineCap='round';
-  const stroke=(dark,x,y)=>{
-    const a=-.78+jit(.08), L=40+rnd()*70, bend=jit(3);
-    g.lineWidth=1.6+rnd()*1.6;
-    g.strokeStyle=dark?`rgba(14,30,20,${.08+rnd()*.12})`:`rgba(255,255,235,${.12+rnd()*.14})`;
-    for(const ox of [-N,0,N]) for(const oy of [-N,0,N]){
-      const x0=x+ox, y0=y+oy, x1=x0+Math.cos(a)*L, y1=y0+Math.sin(a)*L;
-      if(Math.max(x0,x1)<-4||Math.min(x0,x1)>N+4||Math.max(y0,y1)<-4||Math.min(y0,y1)>N+4) continue;
-      g.beginPath(); g.moveTo(x0,y0); g.quadraticCurveTo((x0+x1)/2+bend,(y0+y1)/2-bend,x1,y1); g.stroke();
-    }
-  };
-  for(let k=0;k<150;k++){ const n=4+(rnd()*6|0), dx=rnd()*N, dy=rnd()*N, gap=5+rnd()*4, dark=rnd()<.78;   // little patches of parallel strokes
-    for(let q=0;q<n;q++) stroke(dark, dx+q*gap*.7, dy+q*gap*.7); }
-  const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.SRGBColorSpace; t.anisotropy=8; return t;
-}
-const soilMat=new T.MeshStandardMaterial({vertexColors:true, map:grainMap(), roughness:.93, metalness:0, envMapIntensity:.25});
-/* Light, blurred (not milky) glass with a pearly thin-film shimmer */
-const pearlMat=new T.MeshPhysicalMaterial({vertexColors:true, metalness:0, roughness:.2,
-  transmission:1, thickness:2, dispersion:6, ior:1.46, attenuationColor:new T.Color('#f4fbff'), attenuationDistance:3,
-  iridescence:1, iridescenceIOR:1.4, iridescenceThicknessRange:[260,900],
-  clearcoat:1, clearcoatRoughness:.08, specularIntensity:1, envMapIntensity:1.7,
-});
-const TRIS=FACE_OF_TRI.length;
-gemGeo.addGroup(0, grassTri0*3, 0);
-gemGeo.addGroup(grassTri0*3, (grassTri1-grassTri0)*3, 1);
-gemGeo.addGroup(grassTri1*3, (TRIS-grassTri1)*3, 0);
-
-const cube = new T.Group(); scene.add(cube);
-const gem = new T.Mesh(gemGeo, [pearlMat, soilMat]); cube.add(gem);
-
-/* Looping animation on the video face */
-const vid=document.createElement('video');
-Object.assign(vid,{src:'media/crowd-loop.mp4', muted:true, loop:true, playsInline:true, autoplay:true, crossOrigin:'anonymous'});
-vid.setAttribute('playsinline',''); vid.setAttribute('muted','');
-const tryPlay=()=>vid.play().catch(()=>{}); tryPlay(); addEventListener('pointerdown',tryPlay,{once:true});
-const vtex=new T.VideoTexture(vid); vtex.colorSpace=T.SRGBColorSpace;
-const vgeo=new T.BufferGeometry();
-vgeo.setAttribute('position',new T.Float32BufferAttribute(vpos,3));
-vgeo.setAttribute('normal',new T.Float32BufferAttribute(vnor,3));
-vgeo.setAttribute('uv',new T.Float32BufferAttribute(vuv,2));
-const vmesh=new T.Mesh(vgeo,new T.MeshBasicMaterial({map:vtex, toneMapped:false})); cube.add(vmesh);
-
-/* Grass on the Graphic Design face: thousands of short instanced blades, swaying in a soft wind */
-const grassU={uTime:{value:0}}, flowers=[];
-const grass=(function(){
-  const F=FACEINFO[GRASS_FACE], q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),F.n), qi=q.clone().invert();
-  const poly=F.vs.map(v=>{ const l=v.clone().sub(F.c).applyQuaternion(qi).multiplyScalar(.97); return [l.x,l.z]; });
-  const inside=(x,z)=>{ let r=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,zi]=poly[i],[xj,zj]=poly[j];
-    if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi) r=!r; } return r; };
-  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; poly.forEach(([x,z])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);});
-
-  // one blade: tapered, slightly curved strip, 4 segments, both sides; colour darkens toward the root
-  const SEG=4, P=[], C=[], N=[], U=[], I=[];
-  const root=new T.Color('#1d3a12'), mid=new T.Color('#4a7a24'), tip=new T.Color('#8fc24f');
-  for(let k=0;k<=SEG;k++){
-    const y=k/SEG, w=.5*Math.pow(1-y,.85)*(k===SEG?0:1), bend=y*y*.35;
-    const col=y<.5 ? root.clone().lerp(mid,y/.5) : mid.clone().lerp(tip,(y-.5)/.5);
-    for(const sx of [-1,1]){ P.push(sx*w,y,bend); C.push(col.r,col.g,col.b); N.push(0,.85,.5); U.push((sx+1)/2,y); }
-  }
-  for(let k=0;k<SEG;k++){ const a=k*2,b=a+1,c=a+2,d=a+3; I.push(a,b,d, a,d,c, a,d,b, a,c,d); }   // front + back
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(P,3)); g.setAttribute('color',new T.Float32BufferAttribute(C,3));
-  g.setAttribute('normal',new T.Float32BufferAttribute(N,3));  g.setAttribute('uv',new T.Float32BufferAttribute(U,2)); g.setIndex(I);
-
-  const mat=new T.MeshStandardMaterial({vertexColors:true, roughness:.78, metalness:0, envMapIntensity:.6});
-  mat.onBeforeCompile=sh=>{
-    sh.uniforms.uTime=grassU.uTime;
-    sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <project_vertex>',`
-      vec4 mvPosition = vec4(transformed,1.0);
-      #ifdef USE_INSTANCING
-        mvPosition = instanceMatrix * mvPosition;
-      #endif
-      float h = uv.y*uv.y;
-      vec2 p = mvPosition.xz;
-      float gust = .55 + .45*sin(uTime*.55 + p.x*1.3 + p.y*.6);              // slow waves of wind across the patch
-      float sway = sin(uTime*1.9 + p.x*6.0 + p.y*3.0)*.6 + sin(uTime*3.3 + p.x*13.0 - p.y*9.0)*.18;
-      float bendAmt = (sway*.45 + .55) * gust * .055;
-      mvPosition.x += bendAmt * h;
-      mvPosition.z += bendAmt * .35 * h;
-      mvPosition.y -= abs(bendAmt) * h * .35;
-      mvPosition = modelViewMatrix * mvPosition;
-      gl_Position = projectionMatrix * mvPosition;`);
-  };
-
-  const COUNT = innerWidth<720 ? 9000 : 18000;
-  const mesh=new T.InstancedMesh(g,mat,COUNT), M=new T.Matrix4(), Q=new T.Quaternion(), E=new T.Euler(), S=new T.Vector3(), Pp=new T.Vector3(), tint=new T.Color();
-  let n=0, guard=0;
-  while(n<COUNT && guard++<COUNT*20){
-    const x=x0+Math.random()*(x1-x0), z=z0+Math.random()*(z1-z0); if(!inside(x,z)) continue;
-    const ht=.11+Math.random()*.11 + (Math.random()<.08 ? .06 : 0);         // fairly short, with the odd taller blade
-    E.set((Math.random()-.5)*.5, Math.random()*Math.PI*2, (Math.random()-.5)*.5);
-    Q.setFromEuler(E); S.set(.011+Math.random()*.008, ht, ht*.6);
-    M.compose(Pp.set(x,-.004,z),Q,S); mesh.setMatrixAt(n,M);
-    tint.setHSL(.24+Math.random()*.07, .45+Math.random()*.25, .4+Math.random()*.16); // natural variety: yellowish to blue-green
-    mesh.setColorAt(n, tint.multiplyScalar(2.1)); n++;
-  }
-  mesh.count=n; mesh.instanceMatrix.needsUpdate=true; mesh.instanceColor.needsUpdate=true;
-  mesh.frustumCulled=false; mesh.raycast=()=>{};          // never block the pointer
-  const holder=new T.Group(); holder.position.copy(F.c); holder.quaternion.copy(q); holder.add(mesh); cube.add(holder);
-
-  /* Minimal glass flowers: a thin stem and five clear, iridescent petals */
-  const petalMats=['#ffe1ea','#e3f6ff','#fff0dc','#efe6ff'].map(c=>new T.MeshPhysicalMaterial({color:c, metalness:0, roughness:.12,
-    transmission:.82, thickness:.08, ior:1.5, dispersion:4, iridescence:1, iridescenceIOR:1.4, iridescenceThicknessRange:[260,820],
-    sheen:1, sheenColor:new T.Color('#ffffff'), sheenRoughness:.3, specularIntensity:1, envMapIntensity:1.8,
-    emissive:new T.Color(c), emissiveIntensity:.12}));
-  const heartMat=new T.MeshPhysicalMaterial({color:'#fff3d6', metalness:0, roughness:.25, transmission:.9, thickness:.04, ior:1.5, iridescence:.6});
-  const stemMat=new T.MeshStandardMaterial({color:'#3f6e25', roughness:.7});
-  const petalGeo=new T.SphereGeometry(.05,22,12); petalGeo.scale(1,.26,.6); petalGeo.translate(.048,0,0);
-  const heartGeo=new T.SphereGeometry(.02,14,10);
-  for(let k=0, tries=0; k<18 && tries<2000; tries++){
-    const x=x0+Math.random()*(x1-x0), z=z0+Math.random()*(z1-z0); if(!inside(x*1.12,z*1.12)) continue;
-    const h=.27+Math.random()*.13, pm=petalMats[k%petalMats.length], fl=new T.Group(); fl.position.set(x,0,z);
-    const stem=new T.Mesh(new T.CylinderGeometry(.004,.006,h,6), stemMat); stem.position.y=h/2; fl.add(stem);
-    const head=new T.Group(); head.position.y=h; head.rotation.set((Math.random()-.5)*.6, Math.random()*6.3, (Math.random()-.5)*.6);
-    for(let i=0;i<5;i++){ const pt=new T.Mesh(petalGeo,pm); pt.rotation.set(0,i/5*Math.PI*2,.45); head.add(pt); }
-    head.add(new T.Mesh(heartGeo,heartMat)); fl.add(head);
-    fl.userData.phase=Math.random()*6.3; fl.traverse(o=>o.raycast=()=>{});
-    holder.add(fl); flowers.push(fl); k++;
-  }
-  return mesh;
-})();
-
-/* Мягкая тень под кубом */
-const shadow=(function(){
-  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
-  const gr=g.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,'rgba(92,72,44,.28)'); gr.addColorStop(.55,'rgba(92,72,44,.09)'); gr.addColorStop(1,'rgba(92,72,44,0)');
-  g.fillStyle=gr; g.fillRect(0,0,256,256);
-  const m=new T.Mesh(new T.PlaneGeometry(6.4,6.4), new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));
-  m.rotation.x=-Math.PI/2; scene.add(m); return m;
-})();
-
-/* Состояние */
-cube.quaternion.setFromEuler(new T.Euler(.38,-.34,0));
-let vx=0, vy=0, lastTouch=-1e5, goalQ=null, openFace=-1, wide=true, shiftX=0, shiftY=0;
-const qx=new T.Quaternion(), qy=new T.Quaternion(), AX=new T.Vector3(1,0,0), AY=new T.Vector3(0,1,0);
-function spin(dx,dy){ qy.setFromAxisAngle(AY,dx); qx.setFromAxisAngle(AX,dy); cube.quaternion.premultiply(qy).premultiply(qx); }
-
-function resize(){
-  const w=innerWidth, h=innerHeight; wide=w>720;
-  renderer.setSize(w,h,false); camera.aspect=w/h;
-  camera.position.set(0,1.6,Math.max(15, 11/Math.min(1,camera.aspect)));
-  camera.lookAt(0,0,0); camera.updateProjectionMatrix();
-}
-addEventListener('resize',resize); resize();
-
-/* Hover label */
-const tLine=document.getElementById('tline'), tDot=document.getElementById('tdot'), tTxt=document.getElementById('ttxt');
-let hoverFace=-1, shownFace=-1, prog=0;
-const P=new T.Vector3(), toPx=v=>{ v.project(camera); return {x:(v.x+1)/2*innerWidth, y:(1-v.y)/2*innerHeight}; };
-function drawTag(){
-  if(hoverFace!==shownFace && prog<.03){
-    shownFace=hoverFace; prog=0;
-    if(shownFace>=0){ document.getElementById('ttitle').textContent=SECTIONS[shownFace].name; document.getElementById('tabout').textContent=SECTIONS[shownFace].about; }
-  }
-  const target = shownFace>=0 && hoverFace===shownFace ? 1 : 0;
-  prog += (target-prog)*(target ? .07 : .22);
-  if(shownFace<0 || prog<.003){ tLine.style.width=tLine.style.height='0'; tDot.style.opacity=tTxt.style.opacity=0; return; }
-
-  const F=FACEINFO[shownFace]; cube.updateMatrixWorld(true);
-  const c=toPx(P.copy(F.c).applyMatrix4(cube.matrixWorld)), o=toPx(P.copy(F.c).addScaledVector(F.n,1).applyMatrix4(cube.matrixWorld));
-  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-  for(const k of CORN){ const q=toPx(P.copy(k).applyMatrix4(cube.matrixWorld)); x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); y0=Math.min(y0,q.y); y1=Math.max(y1,q.y); }
-  const nx=o.x-c.x, ny=o.y-c.y, W=innerWidth, H=innerHeight, M=20, ease=1-Math.pow(1-prog,3);
-  const show=Math.min(1,Math.max(0,(prog-.55)/.45));
-  tDot.style.left=c.x+'px'; tDot.style.top=c.y+'px'; tDot.style.opacity=Math.min(1,prog*3);
-  tTxt.style.opacity=show;
-  const tw=Math.min(250, W-2*M); tTxt.style.width=tw+'px'; const th=tTxt.offsetHeight;
-  let side=Math.abs(nx)>=Math.abs(ny), sdir=Math.sign(nx)||1;
-  if(side && (sdir>0 ? W-M-(x1+24) : x0-24-M) < 190) side=false;   // no room beside the cube: go up/down instead
-  if(side){                                    // sideways: line runs left or right out of the cube
-    const dir=sdir, out=Math.min(tw+40, Math.max(60,(dir>0?W-x1:x0)-M));
-    const end=dir>0 ? x1+out : x0-out, cur=c.x+(end-c.x)*ease;
-    Object.assign(tLine.style,{left:Math.min(c.x,cur)+'px', top:c.y+'px', width:Math.abs(cur-c.x)+'px', height:'1px'});
-    const tx=dir>0 ? Math.min(x1+24, W-M-tw) : Math.max(x0-24-tw, M);
-    Object.assign(tTxt.style,{left:tx+'px', top:Math.max(M, c.y-12-th)+'px', textAlign:dir>0?'left':'right'});
-  } else {                                     // up or down
-    const dir=Math.abs(ny)>Math.abs(nx) ? (Math.sign(ny)||-1) : (y0>H-y1 ? -1 : 1), out=Math.max(30, Math.min(70,(dir>0?H-y1:y0)-th-M));
-    const end=dir>0 ? y1+out : y0-out, cur=c.y+(end-c.y)*ease;
-    Object.assign(tLine.style,{left:c.x+'px', top:Math.min(c.y,cur)+'px', width:'1px', height:Math.abs(cur-c.y)+'px'});
-    const tx=Math.min(Math.max(c.x-tw/2, M), W-M-tw);
-    Object.assign(tTxt.style,{left:tx+'px', top:(dir>0 ? Math.min(end+14, H-M-th) : Math.max(M, end-14-th))+'px', textAlign:'center'});
-  }
+function show(ch){
+  const pic=$('ppic'); pic.style.setProperty('--c',ch.c); pic.innerHTML=facets();
+  if(ch.image) pic.replaceChildren(el('img',{src:ch.image,alt:ch.name,style:'width:100%;height:100%;object-fit:cover'}));
+  if(ch.video){const v=el('video',{src:ch.video,muted:true,loop:true,playsInline:true});pic.append(v);if(!still)v.play().catch(()=>{})}
+  $('ptitle').textContent=ch.name; $('pabout').textContent=ch.about; $('pmeta').replaceChildren();
+  Object.entries(ch.meta||{}).forEach(([k,v])=>{const d=el('div');d.append(el('dt',{textContent:k}),el('dd',{textContent:v}));$('pmeta').append(d)});
 }
 
-/* Pointer: drag to turn, hover (or tap) a face to see its chapter */
-const ray=new T.Raycaster(), ndc=new T.Vector2();
-function pick(e){
-  ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
-  const hit=ray.intersectObjects(cube.children,true)[0];
-  const f = !hit ? -1 : hit.object===vmesh ? VIDEO_FACE : hit.object===gem ? FACE_OF_TRI[hit.faceIndex] : -1; return f>=0 && SECTIONS[f] ? f : -1;
-}
-let down=null;
-canvas.addEventListener('pointerdown',e=>{ down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); goalQ=null; vx=vy=0; lastTouch=performance.now(); });
-canvas.addEventListener('pointermove',e=>{
-  if(!down){ hoverFace=pick(e); return; }
-  const dx=e.clientX-down.lx, dy=e.clientY-down.ly; down.lx=e.clientX; down.ly=e.clientY;
-  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6) down.moved=true;
-  if(down.moved){ vx=dx*.0075; vy=dy*.0075; spin(vx,vy); }
-  lastTouch=performance.now();
-});
-function up(e){
-  if(!down) return; const d=down; down=null; canvas.classList.remove('drag');
-  if(!d.moved){ vx=vy=0; hoverFace=pick(e); }
-  lastTouch=performance.now();
-}
-canvas.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse' && !down) hoverFace=-1; });
-canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',()=>{down=null;canvas.classList.remove('drag');});
+let ac=null,soundOn=false;
+function note(i,vol){ if(!soundOn)return; const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.type='sine';o.frequency.value=[220,261.6,293.7,329.6,392,440][i];
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+1.1);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.2)}
+$('sound').onclick=e=>{soundOn=!soundOn;ac??=new AudioContext();ac.resume();e.target.textContent='Sound: '+(soundOn?'on':'off');e.target.setAttribute('aria-pressed',soundOn);note(3,.1)};
+$('invert').onclick=e=>e.target.setAttribute('aria-pressed',document.documentElement.classList.toggle('inv'));
 
-/* Кадр */
-function frame(now){
-  requestAnimationFrame(frame);
-  if(goalQ){ cube.quaternion.slerp(goalQ,.09); if(cube.quaternion.angleTo(goalQ)<.002) goalQ=null; }
-  else if(!down){
-    if(Math.abs(vx)+Math.abs(vy)>.0002){ spin(vx,vy); vx*=.95; vy*=.95; }
-    else if(!reduce && hoverFace<0 && now-lastTouch>2500) spin(.0005,0);
-  }
-    const bob = reduce ? 0 : Math.sin(now*.00045)*.14;            // slow hover, ~14 s per cycle
-  cube.position.set(shiftX, shiftY+bob, 0);
-  shadow.position.set(shiftX,-2.75,0);
-  const lift = bob+shiftY*.6; shadow.scale.setScalar(1+lift*.35);
-  shadow.material.opacity=Math.max(0,.85-lift*.9);
-  grassU.uTime.value = now*.001;
-  for(const f of flowers){ const t=now*.001, p=f.userData.phase, gust=.55+.45*Math.sin(t*.55+f.position.x*1.3+f.position.z*.6);
-    f.rotation.z=Math.sin(t*1.9+p)*.07*gust; f.rotation.x=Math.sin(t*1.4+p*1.7)*.035*gust; }
-  renderer.render(scene,camera);
-  drawTag();
-}
-requestAnimationFrame(frame);
+function route(){const about=location.hash==='#about';$('about').hidden=!about;const ch=CHAPTERS.find(c=>location.hash==='#'+slug(c));$('project').hidden=!ch;$('screen').hidden=about||!!ch;ch?show(ch):$('ppic').replaceChildren();
+  document.querySelectorAll('nav a').forEach(a=>a.hash===(about?'#about':'#work')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0)}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('project').hidden)location.hash='work'});
+addEventListener('hashchange',route);route();
 </script>
 </body>
 </html>
