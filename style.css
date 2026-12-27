@@ -39,16 +39,10 @@ ul { list-style: none; }
 
 /* ---------- Left panel ---------- */
 .name { position: absolute; z-index: 3; left: var(--in); top: calc(var(--in) - 6px); font: 500 20px/1.3 var(--display); letter-spacing: -.01em; }
-#gem, #spot { position: absolute; inset: calc(var(--in) + 28px) 0 calc(var(--in) + 20px); width: 100%; height: calc(100% - 2 * var(--in) - 48px); }
-#spot { pointer-events: none; }
-#gem { transition: opacity .4s ease .1s, transform .8s var(--out); }
-#gem.fly { display: block !important; position: fixed; z-index: 41; inset: 0; width: 100vw; height: 100dvh; visibility: visible; transform: none; transition: none; pointer-events: none; }
-[data-view=project] #gem { opacity: 0; transform: scale(.94); pointer-events: none; transition: opacity .2s ease, transform .4s ease; }
-#gem { touch-action: pan-y; cursor: grab; }
-#gem[data-tag] { cursor: pointer; }
-#gem.drag { cursor: grabbing; }
-#face { position: absolute; z-index: 3; inset: auto 0 calc(var(--in) + 40px); text-align: center; pointer-events: none; transition: opacity .3s; }
-[data-view=project] #face { opacity: 0; }
+.sections { position: absolute; z-index: 2; left: var(--in); right: var(--in); top: var(--top); display: grid; justify-items: start; font: 600 min(clamp(34px, 4.1vw, 76px), 8.6vh)/1.14 var(--display); letter-spacing: -.028em; transition: opacity .4s ease .1s, visibility 0s; }
+.sections a { opacity: .42; transition: opacity .35s ease; }
+.sections a:is([aria-current], :hover, :focus-visible) { opacity: 1; }
+[data-view=project] .sections { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
 
 .foot { position: absolute; z-index: 3; inset: auto var(--in) var(--in); display: flex; justify-content: space-between; gap: 16px; }
 .foot button { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; margin: -4px 0; }
@@ -117,15 +111,13 @@ html:not([data-view=home]) .info a { visibility: hidden; }
 .idx, .yr { top: auto; bottom: calc(var(--in) + 2px); translate: none; }
 .idx { left: var(--in); }
 .yr { right: var(--in); }
-.be { position: absolute; left: calc(50% + 44px); top: calc(50% + clamp(17px, 1.75vw, 30px) * 3); display: inline-flex; gap: 7px; align-items: center; padding: 7px 11px; border: 1px solid rgb(254 243 238 / .45); border-radius: 99px; background: rgb(7 7 7 / .35); pointer-events: auto; transition: background-color .25s, color .25s, border-color .25s; }
+.be { position: absolute; left: calc(var(--in) + 64px); top: calc(50% + clamp(20px, 2.1vw, 36px) * 2.9); display: inline-flex; gap: 7px; align-items: center; padding: 7px 11px; border: 1px solid rgb(254 243 238 / .45); border-radius: 99px; background: rgb(7 7 7 / .35); pointer-events: auto; transition: background-color .25s, color .25s, border-color .25s; }
 .be:is(:hover, :focus-visible) { background: var(--accent); border-color: var(--accent); color: #1a0902; }
-.col { position: absolute; top: 50%; font: 500 clamp(17px, 1.75vw, 30px)/1.3 var(--display); letter-spacing: -.015em; white-space: nowrap; }
+.col { position: absolute; top: 50%; font: 500 clamp(20px, 2.1vw, 36px)/1.3 var(--display); letter-spacing: -.02em; white-space: nowrap; }
 .col > * { position: absolute; top: -.65em; pointer-events: auto; }
-.cats { right: calc(50% + 44px); }
-.cats > * { right: 0; transform-origin: 100% 50%; }
-.names { left: calc(50% + 44px); }
+.names { left: calc(var(--in) + 64px); }
 .names > * { left: 0; transform-origin: 0 50%; }
-.ticks { position: absolute; left: 50%; top: 50%; }
+.ticks { position: absolute; left: calc(var(--in) + 22px); top: 50%; }
 .ticks i { position: absolute; left: -22px; top: 0; width: 44px; height: 1px; background: currentColor; }
 
 /* ---------- Project: gallery ---------- */
@@ -231,11 +223,9 @@ dialog.in .bar { opacity: 1; }
   header nav { gap: 18px; }
   .panels .right { z-index: auto; }
   .name { top: 16px; }
-  #gem:not(.fly), #spot { inset: 44px 0 60px; height: calc(100% - 104px); }
-  #face { bottom: 48px; }
+  .sections { top: 54px; font-size: clamp(13px, (41dvh - 130px) / 7.4, 6.6vw); line-height: 1.2; letter-spacing: -.02em; }
   .jobs li { grid-template-columns: 7.5em 1fr; }
   .jobs li > :last-child { grid-column: 2; }
-  .cats { display: none; }
   .names, .be { left: 64px; }
   .ticks { left: 36px; }
   .ticks i { left: -14px; width: 28px; }
@@ -250,7 +240,7 @@ dialog.in .bar { opacity: 1; }
   html:not([data-view=home]) main, .scroll { position: static; overflow: visible; }
   html:not([data-view=home]) .stage { display: none; }
   [data-view=about] .left { height: 41dvh; }
-  [data-view=project] #gem { display: none; }
+  [data-view=project] .sections { display: none; }
   .project { position: static; display: none; padding: 72px 20px 76px; }
   [data-view=project] .project { display: block; }
   .project h1 { font-size: clamp(42px, 13vw, 84px); }
