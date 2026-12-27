@@ -39,7 +39,7 @@ ul { list-style: none; }
 
 /* ---------- Left panel ---------- */
 .name { position: absolute; z-index: 3; left: var(--in); top: calc(var(--in) - 6px); font: 500 20px/1.3 var(--display); letter-spacing: -.01em; }
-.sections { position: absolute; z-index: 2; left: var(--in); right: var(--in); top: var(--top); display: grid; justify-items: start; font: 600 min(clamp(34px, 4.1vw, 76px), 8.6vh)/1.14 var(--display); letter-spacing: -.028em; transition: opacity .4s ease .1s, visibility 0s; }
+.sections { --size: clamp(20px, 2.1vw, 36px); position: absolute; z-index: 2; right: var(--in); top: calc(50% + var(--size) * .875); translate: 0 -50%; display: grid; justify-items: end; text-align: right; white-space: nowrap; font: 500 var(--size)/1.75 var(--display); letter-spacing: -.02em; transition: opacity .4s ease .1s, visibility 0s; } /* same size and rows as the project names on the right */
 .sections a { opacity: .42; transition: opacity .35s ease; }
 .sections a:is([aria-current], :hover, :focus-visible) { opacity: 1; }
 [data-view=project] .sections { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
@@ -236,7 +236,7 @@ dialog.in .bar { opacity: 1; }
   header nav { gap: 18px; }
   .panels .right { z-index: auto; }
   .name { top: 16px; }
-  .sections { top: 54px; font-size: clamp(13px, (41dvh - 130px) / 7.4, 6.6vw); line-height: 1.2; letter-spacing: -.02em; }
+  .sections { --size: clamp(13px, (41dvh - 130px) / 7.4, 20px); top: 52px; bottom: 52px; translate: none; align-content: space-evenly; line-height: 1.2; }
   .jobs li { grid-template-columns: 7.5em 1fr; }
   .jobs li > :last-child { grid-column: 2; }
   .names, .be { left: 64px; }

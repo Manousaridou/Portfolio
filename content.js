@@ -370,18 +370,6 @@ const SECTIONS = [
     ],
   },
   {
-    name: 'Storytelling',
-    about: 'Turning ideas into stories people remember.',
-    label: 'Lorem ipsum',                      // пока проектов нет
-    meta: { Year: 'Lorem', Client: 'Lorem ipsum' },
-    hero: {},
-    tiles: [
-      { size: 'half', kicker: 'Lorem', title: 'Ipsum dolor' },
-      { size: 'half' },
-      { size: 'full', kicker: 'Sit amet', title: 'Consectetur elit' },
-    ],
-  },
-  {
     name: 'Graphic Design',
     projects: [
       {
@@ -475,6 +463,18 @@ const SECTIONS = [
           { size: 'half', image: 'media/graphic/posters/05.jpg', ratio: '596 / 842', alt: 'Poster Harmony Haven Music Festival 2024' },
         ],
       },
+    ],
+  },
+  {
+    name: 'Storytelling',
+    about: 'Turning ideas into stories people remember.',
+    label: 'Lorem ipsum',                      // пока проектов нет
+    meta: { Year: 'Lorem', Client: 'Lorem ipsum' },
+    hero: {},
+    tiles: [
+      { size: 'half', kicker: 'Lorem', title: 'Ipsum dolor' },
+      { size: 'half' },
+      { size: 'full', kicker: 'Sit amet', title: 'Consectetur elit' },
     ],
   },
   {
