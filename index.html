@@ -6,7 +6,7 @@
 <title>Olga Manousaridou – Portfolio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script>document.documentElement.classList.add('boot')</script>
@@ -17,6 +17,7 @@
 <div class="panels" id="panels">
   <section class="panel left" aria-label="Overview">
     <a class="name" id="name" href="#work"></a>
+    <div id="spot" aria-hidden="true"></div>
     <canvas id="gem" aria-hidden="true"></canvas>
     <p class="mono" id="face" aria-hidden="true"></p>
     <div class="project" id="project"></div>
@@ -43,12 +44,14 @@
           <div class="col cats" id="cats" aria-hidden="true"></div>
           <div class="ticks" id="ticks" aria-hidden="true"></div>
           <nav class="col names" id="names" aria-label="Chapters"></nav>
+          <a class="mono be" id="be" target="_blank" rel="noopener" hidden></a>
           <span class="mono yr" id="yr"></span>
         </div>
       </div>
       <div class="scroll" id="detail" hidden></div>
       <div class="scroll" id="bio" hidden></div>
     </main>
+    <div id="chip"></div>
     <a class="close" id="close" href="#work" aria-label="Close project">
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>
     </a>

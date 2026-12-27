@@ -6,13 +6,16 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = matchMedia('(max-width: 900px)');
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/* One slide per project. A section without projects yet is a slide by itself. */
+const PLAIN = { c: '#201f1e', on: '#fef3ee' };
+const CHAPTERS = SECTIONS.flatMap((s, face) => (s.projects || [s]).map(p => ({ ...PLAIN, ...p, face, section: s.name })));
+const firstOf = face => CHAPTERS.findIndex(c => c.face === face);
 const N = CHAPTERS.length;
 const wrap = d => ((d % N) + N * 1.5) % N - N / 2;       // shortest way round the loop
 const mod = i => ((Math.round(i) % N) + N) % N;
 const pad2 = n => String(n).padStart(2, '0');
-const slug = ch => 'work/' + ch.name.toLowerCase().replaceAll(' ', '-');
+const slug = ch => 'work/' + ch.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-const NIGHT = '#0c1614';
 
 let view = null;
 
@@ -83,14 +86,16 @@ function paint(cv, t) {
 }
 
 /* ---------- Media: picture, video, or glass while there is nothing yet ---------- */
-function media(item, ch, seed, grid) {
+const onScreen = new IntersectionObserver(es => es.forEach(e => { if (still) return; e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause(); }));
+function media(item, ch, seed, grid, eager) {            // loops load and play only while they are visible
   const box = el('span', { className: 'media' });
-  if (item.image) box.append(el('img', { src: item.image, alt: item.alt || '', decoding: 'async' }));
+  if (item.image) box.append(el('img', { src: item.image, alt: item.alt || '', decoding: 'async', loading: eager ? 'eager' : 'lazy' }));
   else if (item.video) {
-    const v = el('video', { src: item.video, muted: true, loop: true, playsInline: true, preload: 'auto' });
-    v.setAttribute('muted', ''); if (!still) v.play().catch(() => {});
+    const v = el('video', { src: item.video, poster: item.video.replace(/\.mp4$/, '.jpg'), muted: true, loop: true, playsInline: true, preload: eager && !still ? 'auto' : 'none' });
+    v.setAttribute('muted', ''); onScreen.observe(v);
     box.append(v);
   } else box.append(glass(ch.c, seed, ...(grid || [3, 5])));
+  if (item.pos) box.firstChild.style.objectPosition = item.pos;
   return box;
 }
 const isMedia = item => !!(item.image || item.video);
@@ -116,14 +121,15 @@ roll($('mail'), SITE.email).append(arrow()); $('mail').href = 'mailto:' + SITE.e
 /* ---------- Home: slider ---------- */
 const stage = $('stage'), slider = { p: 0, to: 0, open: 1, last: 0, dir: 0, busy: false };
 const slides = CHAPTERS.map((ch, i) => {
-  const s = el('div', { className: 'slide' }, media(ch.hero, ch, seedOf(i, 0)));
+  const s = el('div', { className: 'slide' }, media(ch.hero, ch, seedOf(i, 0), null, true));
   if (isMedia(ch.hero)) s.append(el('span', { className: 'shade' }));
   s.style.setProperty('--c', ch.c); $('slides').append(s);
   return s;
 });
-const cats = CHAPTERS.map(ch => { const s = el('span', {}, ch.meta.Category || ''); $('cats').append(s); return s; });
+const cats = CHAPTERS.map(ch => { const s = el('span', {}, ch.section); $('cats').append(s); return s; });
 const names = CHAPTERS.map((ch, i) => {
-  const a = el('a', { href: '#' + slug(ch) }, ch.name);
+  const a = el('a', { href: '#' + slug(ch) }, ch.label || ch.name);
+  if (ch.label) a.setAttribute('aria-label', ch.name);
   a.onclick = e => { if (mod(slider.to) !== i) { e.preventDefault(); goTo(i); } };
   a.onfocus = () => { if (a.matches(':focus-visible')) goTo(i); };
   $('names').append(a); return a;
@@ -172,7 +178,7 @@ function layoutStage(now, dt) {
     n.style.opacity = far < .5 ? 1 : clamp(1.75 - far * .95, 0, 1);
     n.style.transform = `translateY(${(d * row).toFixed(2)}px) scale(${lerp(1, .78, Math.min(1, far)).toFixed(3)})`;
   }));
-  $('idx').style.opacity = $('yr').style.opacity = clamp(S.open * 1.5 - .5, 0, 1).toFixed(3);
+  $('idx').style.opacity = $('yr').style.opacity = $('be').style.opacity = clamp(S.open * 1.5 - .5, 0, 1).toFixed(3);
   const f = S.p * 4 - Math.floor(S.p * 4);
   ticks.forEach((t, j) => {
     const q = j - 6 - f, near = Math.max(0, 1 - Math.abs(q));
@@ -183,13 +189,15 @@ function layoutStage(now, dt) {
   const i = mod(S.p);
   if (i !== shown) {
     shown = i; const ch = CHAPTERS[i];
-    stage.style.setProperty('--on', isMedia(ch.hero) ? '#fff' : ch.on);
+    stage.style.setProperty('--on', ch.on);
     $('idx').textContent = pad2(i + 1); $('yr').textContent = ch.meta.Year || '';
+    $('be').hidden = !ch.behance; if (ch.behance) { $('be').href = ch.behance; $('be').setAttribute('aria-label', ch.name + ' on Behance'); }
     names.forEach((n, k) => k === i ? n.setAttribute('aria-current', 'true') : n.removeAttribute('aria-current'));
     if (view === 'home') { tone(); note(i, .06); }
   }
 }
 
+$('be').append('Behance', arrow()); $('be').dataset.tag = 'See it on Behance';
 let drag = null;
 stage.onpointerdown = e => { if (view === 'home' && e.button === 0) drag = { y: e.clientY, x: e.clientX, moved: 0, link: e.target.closest('a') }; };
 addEventListener('pointermove', e => {
@@ -206,35 +214,39 @@ addEventListener('pointerup', () => {
 addEventListener('pointercancel', () => { drag = null; slider.last = 0; });
 const openChapter = i => { note(i, .12); location.hash = slug(CHAPTERS[i]); };
 
-/* ---------- The glass cube: one face per chapter, turns with the slider (built in cube.js) ---------- */
-const gem = { cube: null, hover: -1, front: -1, drag: null, vx: 0, vy: 0, snap: false, grow: still ? 1 : 0, on: still, paper: '', failed: false };
-import('./cube.js').then(m => { gem.cube = m.createCube($('gem')); }).catch(e => { gem.failed = true; console.warn('Glass cube is unavailable:', e); });
+/* ---------- The glass cube: one face per section, turns with the slider (built in cube.js) ---------- */
+const gem = { cube: null, hover: -1, front: -1, drag: null, vx: 0, vy: 0, snap: false, grow: still ? 1 : 0, on: still, fly: null, paper: '', failed: false };
+import('./cube.js').then(m => { gem.cube = m.createCube($('gem'), CHAPTERS.map(c => c.face)); }).catch(e => { gem.failed = true; console.warn('Glass cube is unavailable:', e); });
 
-function flower(x, cx, cy, R, grow = () => 1) {          // flat flower: the intro, and the stand-in when there is no WebGL
-  CHAPTERS.forEach((ch, i) => {
-    const g = grow(i), a = (i / N - .25) * Math.PI * 2; if (g <= 0) return;
-    x.fillStyle = ch.c === CHAPTERS[0].c ? '#39a6dd' : ch.c;
-    x.beginPath(); x.arc(cx + Math.cos(a) * R * .62 * g, cy + Math.sin(a) * R * .62 * g, R * .33 * g, 0, 7); x.fill();
+function flower(x, cx, cy, R) {                          // flat flower, the stand-in when there is no WebGL
+  ['#39a6dd', '#2c9a45', '#9ac43a', '#f3a51c', '#f2a195', '#27b3a0'].forEach((c, i) => {
+    const a = (i / 6 - .25) * Math.PI * 2; x.fillStyle = c; x.beginPath(); x.arc(cx + Math.cos(a) * R * .62, cy + Math.sin(a) * R * .62, R * .33, 0, 7); x.fill();
   });
-  x.fillStyle = '#e8432e'; x.beginPath(); x.arc(cx, cy, R * .24 * Math.max(0, grow(0)), 0, 7); x.fill();
+  x.fillStyle = '#e8432e'; x.beginPath(); x.arc(cx, cy, R * .24, 0, 7); x.fill();
 }
 const pixel = el('canvas', { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
 function layoutGem(t, dt) {
   const cv = $('gem'), C = gem.cube, home = view !== 'about';
   if (!C) { if (gem.failed) { const f = fit(cv); if (f) { f.x.clearRect(0, 0, f.w, f.h); flower(f.x, f.w / 2, f.h / 2, Math.min(f.w, f.h) * .34); } } return; }
-  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  let w = cv.clientWidth, h = cv.clientHeight, screen = null; if (!w || !h) return;
+  const fly = gem.fly;
+  if (fly !== null) {                                    // intro: from the middle of the window to the cube's own place
+    const b = $('spot').getBoundingClientRect(), S = Math.min(innerWidth, innerHeight) * .84, s = { left: (innerWidth - S) / 2, top: (innerHeight - S) / 2, width: S, height: S }, e = b.width ? b : s, m = k => lerp(s[k], e[k], fly);
+    screen = { W: w, H: h, left: m('left'), top: m('top') }; w = m('width'); h = m('height');
+    cv.style.opacity = view === 'project' ? clamp(1 - fly * 1.8, 0, 1) : 1;
+  }
   const bg = getComputedStyle(cv.parentNode).backgroundColor;
   if (bg !== gem.paper) { gem.paper = bg; pixel.fillStyle = bg; pixel.fillRect(0, 0, 1, 1); C.paper(...pixel.getImageData(0, 0, 1, 1).data); }
   if (gem.snap && Math.abs(slider.to - slider.p) < .01) gem.snap = false;
   if (!gem.drag?.moved) {
-    if (home) C.follow(gem.snap ? slider.to : slider.p, still ? 1 : 1 - Math.exp(-dt * 9));
+    if (home || screen) C.follow(gem.snap ? slider.to : slider.p, still ? 1 : 1 - Math.exp(-dt * (screen ? 1.7 : 9)));
     else if (!still) { C.spin(gem.vx + dt * .16, gem.vy); gem.vx *= Math.exp(-dt * 3); gem.vy *= Math.exp(-dt * 3); }
   }
-  if (gem.on) gem.grow += (1 - gem.grow) * (1 - Math.exp(-dt * 4));
-  const front = home ? mod(slider.p) : C.front();
-  if (front !== gem.front) { gem.front = front; $('face').textContent = CHAPTERS[front].name; }
-  nameFace();
-  C.render(w, h, Math.min(devicePixelRatio || 1, 2), still ? 0 : Math.sin(t * .45) * .09, gem.grow);
+  if (gem.on) gem.grow += (1 - gem.grow) * (1 - Math.exp(-dt * 3.2));
+  const front = home ? CHAPTERS[mod(slider.p)].face : C.front();
+  if (front !== gem.front) { gem.front = front; $('face').textContent = SECTIONS[front].name; }
+  if (!screen) nameFace();
+  C.render(w, h, Math.min(devicePixelRatio || 1, 2), still ? 0 : Math.sin(t * .45) * .09, gem.grow, screen);
 }
 function faceAt(e) {
   const b = $('gem').getBoundingClientRect();
@@ -242,8 +254,8 @@ function faceAt(e) {
 }
 function nameFace() {                                    // the cube also moves under a resting cursor
   const cv = $('gem'), i = gem.at && !gem.drag ? faceAt(gem.at) : -1; if (i === gem.hover) return;
-  gem.hover = i; if (i < 0) delete cv.dataset.tag; else cv.dataset.tag = CHAPTERS[i].name;
-  if (cv.matches(':hover')) { if (i >= 0) $('tag').textContent = CHAPTERS[i].name; $('tag').classList.toggle('on', i >= 0 && !phone.matches); }
+  gem.hover = i; if (i < 0) delete cv.dataset.tag; else cv.dataset.tag = SECTIONS[i].name;
+  if (cv.matches(':hover')) { if (i >= 0) $('tag').textContent = SECTIONS[i].name; $('tag').classList.toggle('on', i >= 0 && !phone.matches); }
 }
 {
   const cv = $('gem');
@@ -255,11 +267,12 @@ function nameFace() {                                    // the cube also moves 
     if (d.moved) { gem.vx = (e.clientX - d.x) * .0075; gem.vy = (e.clientY - d.y) * .0075; gem.cube.spin(gem.vx, gem.vy); }
     d.x = e.clientX; d.y = e.clientY;
   };
-  const drop = () => { const d = gem.drag; gem.drag = null; cv.classList.remove('drag'); if (d?.moved && view === 'home') { gem.snap = true; goTo(gem.cube.front()); } return d; };
-  cv.onpointerup = e => {                                 // let go: the nearest face becomes the chapter; a plain click opens it
+  const drop = () => { const d = gem.drag; gem.drag = null; cv.classList.remove('drag'); if (d?.moved && view === 'home') { const f = gem.cube.front(); if (f !== CHAPTERS[mod(slider.to)].face) { gem.snap = true; goTo(firstOf(f)); } } return d; };
+  cv.onpointerup = e => {                                 // let go: the nearest face picks the section; a plain click opens it
     const d = drop(); if (!d || d.moved) return;
     const i = faceAt(e); if (i < 0) return;
-    view === 'home' && i !== mod(slider.to) ? goTo(i) : openChapter(i);
+    if (view !== 'home') return openChapter(firstOf(i));
+    i === CHAPTERS[mod(slider.to)].face ? openChapter(mod(slider.to)) : goTo(firstOf(i));
   };
   cv.onpointercancel = drop;
   cv.onpointerleave = () => { gem.at = null; nameFace(); };
@@ -270,38 +283,47 @@ const detail = $('detail'), about = $('bio');
 const reveal = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); } }), { threshold: .06 });
 let tiles = [];
 
+function behance(ch, className = 'out') {
+  const a = el('a', { className, href: ch.behance, target: '_blank', rel: 'noopener' }); roll(a, 'Behance').append(arrow());
+  a.setAttribute('aria-label', ch.name + ' on Behance'); return a;
+}
 function fillLeft(ch) {
   const box = $('project'), h = words(el('h1', { tabIndex: -1 }), ch.name), dl = el('dl');
-  Object.entries({ Info: ch.about, ...ch.meta }).forEach(([k, v], n) => {
-    const row = el('div', {}, words(el('dt'), k, n * 2), words(el('dd'), v, n * 2 + 1)); row.style.setProperty('--n', n); dl.append(row);
-  });
+  const add = (k, v, n) => { const row = el('div', {}, words(el('dt'), k, n * 2), v); row.style.setProperty('--n', n); dl.append(row); };
+  const facts = Object.entries({ Info: ch.about, ...ch.meta });
+  facts.forEach(([k, v], n) => add(k, words(el('dd'), v, n * 2 + 1), n));
+  if (ch.behance) add('Project', el('dd', {}, behance(ch)), facts.length);
   box.classList.remove('in', 'out'); box.replaceChildren(h, dl); box.scrollTop = 0;
   void box.offsetWidth; box.classList.add('in');
 }
 function tileFor(ch, i, item, k) {
   const hero = k === 0, b = el('button', { type: 'button', className: `tile ${hero ? 'hero in' : item.size === 'full' ? 'full' : ''} ${isMedia(item) ? 'photo' : ''}` });
   const grow = el('span', { className: 'grow' }, media(item, ch, seedOf(i, k), hero ? null : item.size === 'full' ? [5, 3] : [3, 4]));
-  if (item.title) grow.append(el('span', { className: 'cap' }, words(el('span', { className: 'mono' }), item.kicker || ''), words(el('b'), item.title, 1)));
+  if (item.play && !item.title) grow.append(el('span', { className: 'play mono' }, item.label || 'Play film'));
+  if (item.title) grow.append(el('span', { className: 'cap' }, words(el('span', { className: 'mono' + (item.play ? ' film' : '') }), item.kicker || ''), words(el('b'), item.title, 1)));
   b.append(grow); b.style.setProperty('--on', ch.on);
-  b.dataset.tag = 'View'; b.setAttribute('aria-label', `View ${ch.name}, ${item.alt || item.title || (hero ? 'cover' : 'picture ' + k)}`);
+  if (item.ratio && !hero) b.style.aspectRatio = item.ratio;
+  b.dataset.tag = item.play ? 'Play' : 'View'; b.setAttribute('aria-label', `${item.play ? 'Play' : 'View'} ${ch.name}, ${item.alt || item.title || (hero ? 'cover' : 'picture ' + k)}`);
   b.onclick = () => openViewer(k);
   if (!hero) reveal.observe(b);
   return b;
 }
 function fillRight(ch, i) {
-  const list = [ch.hero, ...ch.tiles];
+  let half = null; const list = [ch.hero, ...ch.tiles.map(t => ({ ...t }))];
+  list.slice(1).forEach(t => { if (t.size === 'half') half = half ? null : t; else if (half) { half.size = 'full'; half = null; } });
+  if (half) half.size = 'full';                          // no empty places: a half without a pair takes the whole row
   tiles = list.map((item, k) => ({ item, ch, seed: seedOf(i, k), grid: k === 0 ? null : item.size === 'full' ? [5, 3] : [3, 4], node: tileFor(ch, i, item, k) }));
   const j = (i + 1) % N, nx = CHAPTERS[j];
   const next = el('a', { className: 'next', href: '#' + slug(nx) });
   const card = el('span', { className: 'card' }, media(nx.hero, nx, seedOf(j, 0)));
   const big = roll(el('span', { className: 'big' }), 'Next'); big.removeAttribute('aria-label');
   next.append(el('span', {}, big, card,
-    el('span', { className: 'row3 mono' }, el('span', {}, `${pad2(j + 1)}/${pad2(N)}`), el('span', {}, nx.meta.Year || ''), el('span', {}, nx.meta.Category || '')),
+    el('span', { className: 'row3 mono' }, el('span', {}, `${pad2(j + 1)}/${pad2(N)}`), el('span', {}, nx.meta.Year || ''), el('span', {}, nx.section)),
     el('h2', {}, nx.name)));
   next.setAttribute('aria-label', 'Next: ' + nx.name); next.dataset.tag = 'Open';
   next.onclick = e => { e.preventDefault(); flyTo(card, nx, j); };
   const grid = el('div', { className: 'tiles' }, ...tiles.map(t => t.node), next);
-  detail.replaceChildren(grid); scroller().scrollTop = 0; detail.scrollTop = 0;
+  detail.replaceChildren(grid); $('chip').replaceChildren(...(ch.behance ? [behance(ch, 'mono')] : [])); scroller().scrollTop = 0; detail.scrollTop = 0;
 }
 
 let flying = false;
@@ -311,7 +333,7 @@ function flyTo(card, ch, j) {                            // the "next" card grow
   if (still || phone.matches) return go();
   flying = true; glide = null;
   const a = card.getBoundingClientRect(), b = document.querySelector('.right').getBoundingClientRect();
-  const f = el('div', { className: 'flight' }, media(ch.hero, ch, seedOf(j, 0))), old = card.querySelector('video'), vid = f.querySelector('video');
+  const f = el('div', { className: 'flight' }, media(ch.hero, ch, seedOf(j, 0), null, true)), old = card.querySelector('video'), vid = f.querySelector('video');
   if (old && vid) vid.currentTime = old.currentTime;
   const put = r => Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   put(a); document.body.append(f); void f.offsetWidth; put(b); $('project').classList.add('out');
@@ -385,13 +407,13 @@ function tone() {
   const ink = 'var(--ink)';
   if (view === 'home' || (view === 'project' && detail.classList.contains('wait'))) {
     const ch = CHAPTERS[mod(slider.p)], m = isMedia(ch.hero); scrim = m;
-    parts.forEach(p => { p.style.color = m ? '#fff' : ch.on; });
+    parts.forEach(p => { p.style.color = ch.on; });
   } else if (view === 'project') {
     parts.forEach(p => {
       const b = p.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
       const t = tiles.find(t => { const r = t.node.firstChild.getBoundingClientRect(); return x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5; });
       const m = t && isMedia(t.item); scrim ||= m;
-      p.style.color = !t ? ink : m ? '#fff' : t.ch.on;
+      p.style.color = !t ? ink : t.ch.on;
     });
   } else parts.forEach(p => { p.style.color = ink; });
   header.classList.toggle('scrim', !!scrim);
@@ -425,7 +447,7 @@ $('close').onclick = e => { e.preventDefault(); if (!flying) scrollHome(() => { 
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (viewer.open) { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); return; }
+  if (viewer.open) { if (e.target.tagName === 'VIDEO') return; if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); return; }
   if (e.key === 'Escape' && view === 'project') return $('close').click();
   if (view === 'home') { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); goTo(mod(slider.to + s)); } }
   else if (!phone.matches && !e.target.closest?.('.scroll')) {
@@ -445,9 +467,13 @@ function target(k) {
 }
 function fillFrame(k) {
   const t = tiles[k]; at = k;
-  frame.style.setProperty('--c', t.ch.c); frame.replaceChildren(media(t.item, t.ch, t.seed, t.grid));
+  frame.querySelector('video')?.pause(); frame.style.setProperty('--c', t.ch.c);
+  if (t.item.play) {                                     // a film with sound instead of the short loop
+    const f = el('video', { src: t.item.play, poster: t.item.video?.replace(/\.mp4$/, '.jpg') || t.item.image || '', controls: true, playsInline: true, preload: 'auto' });
+    frame.replaceChildren(el('span', { className: 'media' }, f)); f.play().catch(() => {});
+  } else frame.replaceChildren(media(t.item, t.ch, t.seed, t.grid, true));
   const m = frame.querySelector('img, video'), src = t.node.querySelector('video');
-  if (m?.tagName === 'VIDEO' && src) m.currentTime = src.currentTime;
+  if (m?.tagName === 'VIDEO' && src && !t.item.play) m.currentTime = src.currentTime;
   m?.addEventListener(m.tagName === 'IMG' ? 'load' : 'loadedmetadata', () => { if (at === k && viewer.classList.contains('in')) place(target(k)); });
   $('count').textContent = `${k + 1}/${tiles.length}`;
 }
@@ -463,13 +489,13 @@ function turn(s) {
 }
 let shutting = 0;
 function closeViewer(now) {
-  const end = () => { clearTimeout(shutting); viewer.close(); frame.replaceChildren(); };
+  const end = () => { clearTimeout(shutting); viewer.close(); frame.querySelector('video')?.pause(); frame.replaceChildren(); };
   viewer.classList.remove('in');
   if (now || still) return end();
   place(tiles[at].node.getBoundingClientRect()); shutting = setTimeout(end, 730);
 }
 viewer.oncancel = e => { e.preventDefault(); closeViewer(); };
-viewer.onclick = e => { if (!e.target.closest('.steps')) closeViewer(); };
+viewer.onclick = e => { if (!e.target.closest('.steps, video[controls]')) closeViewer(); };
 $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
 
 /* ---------- Label that follows the cursor ---------- */
@@ -495,32 +521,25 @@ function frameTasks() { return frameTasks.list ??= []; }
   const g = el('div', { className: 'grain' }); g.style.background = `url(${c.toDataURL()})`; g.setAttribute('aria-hidden', 'true'); document.body.append(g);
 }
 
-/* ---------- Intro: a flower opens, the screen shatters, the cube grows in its place ---------- */
+/* ---------- Intro: the cube alone on black, then the curtain opens up and down and the cube takes its place ---------- */
 function intro() {
-  const box = el('div', { className: 'intro' }), cv = el('canvas'), label = words(el('p'), SITE.name); box.append(cv, label); box.setAttribute('aria-hidden', 'true');
-  document.body.append(box); void box.offsetWidth; label.classList.add('in');
-  const X = Math.max(5, Math.round(innerWidth / 170)), Y = Math.max(5, Math.round(innerHeight / 150)), shards = glass(NIGHT, 21, X, Y).glass;
-  const r = random(9), delay = shards.tris.map(([a]) => shards.pts[a].y * .35 + r() * .3);
-  const ease = k => 1 - (1 - k) ** 3, io = k => k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2, BREAK = 1.25, LEN = 1.15;
-  let t0 = null, gone = false;
+  const up = el('div', { className: 'curtain' }), low = el('div', { className: 'curtain low' }), cv = $('gem'), HOLD = 2, LEN = 1.5;
+  document.body.append(up, low); cv.classList.add('fly'); gem.fly = 0;
+  let first = null, t0 = null, open = false, gone = false;
+  const lift = () => { if (open) return; open = true; root.classList.remove('boot'); up.classList.add('open'); low.classList.add('open'); route(); };
   const finish = () => {
-    if (gone) return; gone = true;
-    gem.on = true; box.remove(); root.classList.remove('boot');
+    if (gone) return; gone = true; lift(); gem.on = true; gem.fly = null; cv.classList.remove('fly');
+    cv.style.transition = 'none'; cv.style.opacity = ''; void cv.offsetWidth; cv.style.transition = '';
+    setTimeout(() => { up.remove(); low.remove(); }, 1600);
   };
-  setTimeout(finish, 5000);                              // never leave a visitor behind the intro
+  setTimeout(finish, 11000);                             // never leave a visitor behind the curtain
   return now => {
     if (gone) return false;
-    t0 ??= now; const t = (now - t0) / 1000, k = clamp((t - BREAK) / LEN, 0, 1), f = fit(cv); if (!f) return true;
-    const { x, w, h, d } = f; x.clearRect(0, 0, w, h); x.lineWidth = 1;
-    if (t > BREAK && !box.classList.contains('go')) { box.classList.add('go'); gem.on = true; document.querySelector('.panels').style.visibility = 'visible'; route(); }
-    shards.tris.forEach((tri, i) => {
-      const s = 1 - io(clamp((k * 1.65 - delay[i]) / 1, 0, 1)); if (s <= 0) return;
-      const p = tri.map(q => shards.pts[q]), cx = (p[0].x + p[1].x + p[2].x) / 3, cy = (p[0].y + p[1].y + p[2].y) / 3;
-      face(x, ...p.map(q => [(cx + (q.x - cx) * s) * w, (cy + (q.y - cy) * s) * h, q.z]), shards.color, w / X, .16);
-    });
-    x.globalAlpha = 1 - clamp(k * 2.6, 0, 1);
-    flower(x, w / 2, h * .44, Math.min(w, h) * .13 * (1 + k * .5), i => ease(clamp((t - .1 - i * .09) / .6, 0, 1)));
-    x.globalAlpha = 1;
+    first ??= now; if (!gem.cube && !gem.failed && now - first < 5000) return true;
+    if (t0 === null) { t0 = now; gem.on = true; gem.cube?.spin(-2.5, .6); }
+    const t = (now - t0) / 1000 - (gem.cube ? HOLD : 0), k = clamp(t / LEN, 0, 1);
+    if (t > 0) lift();
+    gem.fly = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
     if (k >= 1) { finish(); return false; }
     return true;
   };
@@ -533,6 +552,7 @@ function loop(now) {
   if (!still) { light.x = lerp(light.x, light.tx + Math.sin(t * .5) * .35, 1 - Math.exp(-dt * 3)); light.y = lerp(light.y, light.ty + Math.cos(t * .4) * .35, 1 - Math.exp(-dt * 3)); }
   if (!stage.classList.contains('off')) layoutStage(now, dt);
   if (view === 'project' && !phone.matches) tone();
+  if (playIntro && !playIntro(now)) playIntro = null;
   if (view !== 'project' || playIntro) layoutGem(t, dt);
   seen.forEach(cv => { if (!cv.isConnected) { watch.unobserve(cv); seen.delete(cv); } else if (cv.checkVisibility?.({ visibilityProperty: true }) ?? true) paint(cv, t); });
   if (glide !== null) {
@@ -540,7 +560,6 @@ function loop(now) {
     if (Math.abs(goal - glide) < .4) { s.scrollTop = goal; glide = null; } else s.scrollTop = glide;
   }
   frameTasks().forEach(f => f(dt));
-  if (playIntro && !playIntro(now)) playIntro = null;
   requestAnimationFrame(loop);
 }
 

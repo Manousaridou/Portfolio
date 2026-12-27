@@ -10,22 +10,10 @@ const DOTS = ['lime', 'teal', 'blue', 'sky', 'amber', 'wine'];
 const PEARL = [[0, '#fff4ec'], [.25, '#ffc7ae'], [.5, '#86e4dc'], [.74, '#8cc6f2'], [1, '#d2bcff']];   // white, peach, aqua, sky, lilac
 const R_DOT = .2, R_EYE = .17;
 
-/* Neighbouring chapters sit on neighbouring faces, so every step is a quarter turn */
+/* Neighbouring sections sit on neighbouring faces */
 const NORMALS = [[0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, -1], [-1, 0, 0], [0, -1, 0]].map(v => new T.Vector3(...v));
 const FACING = [[0, 0], [0, Math.PI / 2], [-Math.PI / 2, 0], [0, Math.PI], [0, -Math.PI / 2], [Math.PI / 2, 0]];
 const Z = new T.Vector3(0, 0, 1), TILT = new T.Quaternion().setFromEuler(new T.Euler(.4, -.52, 0));
-const STEPS = [new T.Quaternion()];
-for (let k = 1; k <= 6; k++) {
-  const last = STEPS[k - 1], n = NORMALS[k % 6].clone().applyQuaternion(last);
-  STEPS.push(new T.Quaternion().setFromUnitVectors(n, Z).multiply(last));
-}
-const ROLL = 2 * Math.atan2(STEPS[6].z, STEPS[6].w);      // the whole loop leaves the cube rolled by this much
-const stepAt = k => new T.Quaternion().setFromAxisAngle(Z, ROLL * Math.floor(k / 6)).multiply(STEPS[((k % 6) + 6) % 6]);
-export function poseAt(p) {
-  const k = Math.floor(p);
-  return TILT.clone().multiply(stepAt(k).slerp(stepAt(k + 1), p - k));
-}
-
 /* Soft uneven ripples, like hand-rolled glass */
 function ripples(N, bumps, rMin, rMax, strength, seed) {
   let a = seed; const rnd = () => (a = a * 16807 % 2147483647) / 2147483647, h = new Float32Array(N * N);
@@ -68,11 +56,24 @@ function bodyGeometry() {                                 // rounded box with en
   return g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
 }
 
-export function createCube(canvas) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+export function createCube(canvas, faces) {                // faces: which face each slide belongs to
+  /* Every slide is a quarter turn: over the edge to a new section, or in place within the same one */
+  const L = faces.length, STEPS = [new T.Quaternion()], QUARTER = new T.Quaternion().setFromAxisAngle(Z, -Math.PI / 2);
+  for (let k = 1; k <= L; k++) {
+    const last = STEPS[k - 1], f = faces[k % L];
+    const step = f === faces[k - 1] ? QUARTER.clone() : new T.Quaternion().setFromUnitVectors(NORMALS[f].clone().applyQuaternion(last), Z);
+    STEPS.push(step.multiply(last));
+  }
+  const ROLL = 2 * Math.atan2(STEPS[L].z, STEPS[L].w);      // the whole loop leaves the cube rolled by this much
+  const stepAt = k => new T.Quaternion().setFromAxisAngle(Z, ROLL * Math.floor(k / L)).multiply(STEPS[((k % L) + L) % L]);
+  const poseAt = p => { const k = Math.floor(p); return TILT.clone().multiply(stepAt(k).slerp(stepAt(k + 1), p - k)); };
+
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, .1, 100);
-  scene.background = new T.Color('#f5eee1');              // the panel colour, which is also what the glass refracts
+  /* The canvas is transparent, but the glass needs something to refract: a backdrop that exists only for the glass */
+  const paper = new T.MeshBasicMaterial({ side: T.BackSide, depthWrite: false, toneMapped: false }), sky = new T.Mesh(new T.SphereGeometry(40, 16, 8), paper);
+  sky.renderOrder = -1; sky.frustumCulled = false; sky.onBeforeRender = r => { paper.colorWrite = r.getRenderTarget() !== null; }; scene.add(sky);
   const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
   scene.add(new T.HemisphereLight(0xffffff, 0xd8dade, .6));
   [[0xffc6a8, 1.6, -7, 2, 3], [0x9fe8ff, 1.6, 7, -1, 2], [0xfff2d2, 2.2, 2.5, 4.5, 9]].forEach(([c, i, ...p]) => { const l = new T.DirectionalLight(c, i); l.position.set(...p); scene.add(l); });
@@ -128,12 +129,13 @@ export function createCube(canvas) {
       ray.setFromCamera(new T.Vector2(x, y), camera); const hit = ray.intersectObject(body)[0]; if (!hit) return -1;
       const p = body.worldToLocal(hit.point.clone()); let best = 0; NORMALS.forEach((n, i) => { if (n.dot(p) > NORMALS[best].dot(p)) best = i; }); return best;
     },
-    paper(r, g, b) { scene.background.setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace); },
-    render(w, h, d, bob, grow) {
-      if (size.w !== w || size.h !== h || size.d !== d) {
-        Object.assign(size, { w, h, d }); renderer.setPixelRatio(d); renderer.setSize(w, h, false);
-        camera.aspect = w / h; camera.position.set(0, 1.4, Math.max(11.2, 10.9 / camera.aspect)); camera.lookAt(0, -.15, 0); camera.updateProjectionMatrix();
-      }
+    paper(r, g, b) { paper.color.setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace); },
+    /* w × h is the cube's own frame; screen { W, H, left, top } draws that frame inside a bigger canvas */
+    render(w, h, d, bob, grow, screen) {
+      const W = screen ? screen.W : w, H = screen ? screen.H : h;
+      if (size.W !== W || size.H !== H || size.d !== d) { Object.assign(size, { W, H, d }); renderer.setPixelRatio(d); renderer.setSize(W, H, false); }
+      camera.aspect = w / h; camera.position.set(0, 1.4, Math.max(11.2, 10.9 / camera.aspect)); camera.lookAt(0, -.15, 0);
+      if (screen) camera.setViewOffset(w, h, -screen.left, -screen.top, W, H); else { camera.clearViewOffset(); camera.updateProjectionMatrix(); }
       cube.position.y = bob; cube.scale.setScalar(Math.max(.001, grow)); shadow.scale.setScalar(Math.max(.001, grow * (1 + bob * .35))); shadow.material.opacity = Math.max(0, .85 - bob * .9) * grow;
       renderer.render(scene, camera);
     },
