@@ -87,15 +87,25 @@ function paint(cv, t) {
 
 /* ---------- Media: picture, video, or glass while there is nothing yet ---------- */
 const onScreen = new IntersectionObserver(es => es.forEach(e => { if (still) return; e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause(); }));
+const bright = new Map();                               // picture → is it light enough for dark menu text
+function isBright(m) {
+  const x = el('canvas', { width: 12, height: 12 }).getContext('2d'); x.drawImage(m, 0, 0, 12, 12);
+  try { const d = x.getImageData(0, 0, 12, 12).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722; return sum / 144 / 255 > .78; } catch { return false; }
+}
 function media(item, ch, seed, grid, eager) {            // loops load and play only while they are visible
   const box = el('span', { className: 'media' });
-  if (item.image) box.append(el('img', { src: item.image, alt: item.alt || '', decoding: 'async', loading: eager ? 'eager' : 'lazy' }));
+  if (item.image) {
+    const m = el('img', { src: item.image, alt: item.alt || '', decoding: 'async', loading: eager ? 'eager' : 'lazy' });
+    if (!bright.has(item.image)) m.addEventListener('load', () => { bright.set(item.image, isBright(m)); if (view === 'project') tone(); }, { once: true });
+    box.append(m);
+  }
   else if (item.video) {
     const v = el('video', { src: item.video, poster: item.video.replace(/\.mp4$/, '.jpg'), muted: true, loop: true, playsInline: true, preload: eager && !still ? 'auto' : 'none' });
     v.setAttribute('muted', ''); onScreen.observe(v);
     box.append(v);
   } else box.append(glass(ch.c, seed, ...(grid || [3, 5])));
   if (item.pos) box.firstChild.style.objectPosition = item.pos;
+  if (item.bg) { box.style.background = item.bg; box.firstChild.style.objectFit = 'contain'; }
   return box;
 }
 const isMedia = item => !!(item.image || item.video);
@@ -122,7 +132,7 @@ roll($('mail'), SITE.email).append(arrow()); $('mail').href = 'mailto:' + SITE.e
 const stage = $('stage'), slider = { p: 0, to: 0, open: 1, last: 0, dir: 0, busy: false };
 const slides = CHAPTERS.map((ch, i) => {
   const s = el('div', { className: 'slide' }, media(ch.hero, ch, seedOf(i, 0), null, true));
-  if (isMedia(ch.hero)) s.append(el('span', { className: 'shade' }));
+  if (isMedia(ch.hero)) { const d = el('span', { className: 'shade' }); if (ch.hero.shade) d.style.background = `rgb(7 7 7 / ${ch.hero.shade})`; s.append(d); }
   s.style.setProperty('--c', ch.c); $('slides').append(s);
   return s;
 });
@@ -292,7 +302,7 @@ function fillLeft(ch) {
   void box.offsetWidth; box.classList.add('in');
 }
 function tileFor(ch, i, item, k) {
-  const hero = k === 0, b = el('button', { type: 'button', className: `tile ${hero ? 'hero in' : item.size === 'full' ? 'full' : ''} ${isMedia(item) ? 'photo' : ''}` });
+  const hero = k === 0, b = el('button', { type: 'button', className: `tile ${hero ? 'hero in' : item.size === 'full' ? 'full' : item.size === 'third' ? 'third' : ''} ${isMedia(item) ? 'photo' : ''}` });
   const grow = el('span', { className: 'grow' }, media(item, ch, seedOf(i, k), hero ? null : item.size === 'full' ? [5, 3] : [3, 4]));
   if (item.play && !item.title) grow.append(el('span', { className: 'play mono' }, item.label || 'Play film'));
   if (item.title) grow.append(el('span', { className: 'cap' }, words(el('span', { className: 'mono' + (item.play ? ' film' : '') }), item.kicker || ''), words(el('b'), item.title, 1)));
@@ -304,9 +314,13 @@ function tileFor(ch, i, item, k) {
   return b;
 }
 function fillRight(ch, i) {
-  let half = null; const list = [ch.hero, ...ch.tiles.map(t => ({ ...t }))];
-  list.slice(1).forEach(t => { if (t.size === 'half') half = half ? null : t; else if (half) { half.size = 'full'; half = null; } });
-  if (half) half.size = 'full';                          // no empty places: a half without a pair takes the whole row
+  const list = [ch.hero, ...ch.tiles.map(t => ({ ...t }))];
+  for (let k = 1; k < list.length;) {                    // no empty places: an incomplete row takes the whole width
+    const size = list[k].size, need = { half: 2, third: 3 }[size] || 1; let n = 1;
+    while (n < need && list[k + n]?.size === size) n++;
+    if (n < need) for (let m = 0; m < n; m++) list[k + m].size = n === 2 ? 'half' : 'full';
+    k += n;
+  }
   tiles = list.map((item, k) => ({ item, ch, seed: seedOf(i, k), grid: k === 0 ? null : item.size === 'full' ? [5, 3] : [3, 4], node: tileFor(ch, i, item, k) }));
   const j = (i + 1) % N, nx = CHAPTERS[j];
   const next = el('a', { className: 'next', href: '#' + slug(nx) });
@@ -404,12 +418,12 @@ function tone() {
     const ch = CHAPTERS[mod(slider.p)], m = isMedia(ch.hero); scrim = m;
     parts.forEach(p => { p.style.color = ch.on; });
   } else if (view === 'project') {
-    parts.forEach(p => {
+    const under = parts.map(p => {
       const b = p.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-      const t = tiles.find(t => { const r = t.node.firstChild.getBoundingClientRect(); return x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5; });
-      const m = t && isMedia(t.item); scrim ||= m;
-      p.style.color = !t ? ink : t.ch.on;
+      return tiles.find(t => { const r = t.node.firstChild.getBoundingClientRect(); return x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5; });
     });
+    scrim = under.some(t => t && isMedia(t.item) && !bright.get(t.item.image));
+    parts.forEach((p, k) => { const t = under[k]; p.style.color = !t ? ink : !scrim && bright.get(t.item.image) ? '#1a0902' : t.ch.on; });
   } else parts.forEach(p => { p.style.color = ink; });
   header.classList.toggle('scrim', !!scrim);
 }
