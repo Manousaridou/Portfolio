@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script>document.documentElement.classList.add('boot')</script>
 </head>
 <body>
@@ -17,6 +18,7 @@
   <section class="panel left" aria-label="Overview">
     <a class="name" id="name" href="#work"></a>
     <canvas id="gem" aria-hidden="true"></canvas>
+    <p class="mono" id="face" aria-hidden="true"></p>
     <div class="project" id="project"></div>
     <div class="foot">
       <button id="invert" type="button" aria-pressed="false">

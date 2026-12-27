@@ -116,16 +116,31 @@ const CHAPTERS = [
 const ABOUT = {
   title: 'Pictures, motion and stories.',
   text: [
-    'I’m Olga Manousaridou. I work across illustration, motion design, graphic design and storytelling, with AI as part of the craft.',
-    'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
+    'Hello! I’m Ola, a passionate designer with a knack for transforming ideas into visually captivating realities. With a rich background in graphic design, I specialize in creating dynamic and engaging designs that communicate clear, compelling messages.',
+    'My journey in design began with a fascination for art and technology, which evolved into a career dedicated to crafting innovative solutions for diverse clients. Whether it’s motion design, branding, or illustration, I thrive on turning complex concepts into beautiful designs.',
+    'I believe in the power of collaboration and the magic that happens when creative minds come together. I am always open to new opportunities, be it exciting projects, consultation work, or speaking engagements. Let’s create something amazing together!',
   ],
-  photo: {},   // ваше фото: { image:'media/olga.jpg', alt:'Olga Manousaridou' }
+  photo: { image: 'media/olga.jpg', alt: 'Portrait of Ola Manousaridou, smiling, with long wavy hair' },
   // Списки. Ссылка пишется так: { text:'Instagram', url:'https://…' }
+  // Место работы: { year:'2022–2024', text:'Компания', note:'чем занималась', place:'страна' }
   lists: {
-    Experience: ['Lorem ipsum dolor', 'Sit amet consectetur', 'Adipiscing elit'],
-    Recognition: ['Lorem ipsum (1)', 'Dolor sit amet (2)', 'Consectetur (1)'],
-    'Worked with': ['Lorem', 'Ipsum', 'Dolor', 'Sit amet', 'Consectetur', 'Adipiscing', 'Eiusmod', 'Tempor'],
-    Capabilities: ['Illustration', 'Motion Design', 'AI', 'Storytelling', 'Graphic Design'],
-    Elsewhere: ['Lorem ipsum', 'Dolor sit'],
+    Experience: [
+      { year: '2024–now', text: 'Sword', note: 'Motion design, AI content', place: 'Portugal' },
+      { year: '2023–2024', text: 'Freelance', note: 'SaaS illustrations', place: 'France' },
+      { year: '2022–2024', text: 'Stuart', note: 'Brand design, motion design, art direction', place: 'France' },
+      { year: '2018–2022', text: 'Vondel / Hepta', note: 'Key visuals, motion design, illustrations', place: 'Estonia' },
+      { year: '2017–2018', text: 'Design Studio Gifter', note: 'Graphic design, motion design, illustrations', place: 'Belarus' },
+      { year: '2016–2017', text: 'Freelance', note: 'Graphic design', place: 'Worldwide' },
+    ],
+    // Награды: впишите свои и уберите две косые черты в начале строки, раздел появится на сайте.
+    // Recognition: ['Награда, год', 'Награда, год'],
+    'Worked with': ['Sword', 'Stuart', 'Algolia', 'Vondel', 'Hepta', 'Gifter', 'PomeloGrants', 'RITM Media Agency'],
+    Capabilities: ['Graphic Design', 'Motion Design', 'Art Direction', '3D Design', 'AI', 'UI Motion Design', 'Sound Design', 'Illustration'],
+    Elsewhere: [
+      { text: 'Behance', url: 'https://www.behance.net/utilla' },
+      { text: 'LinkedIn', url: 'https://www.linkedin.com/in/ola-manusharova' },
+      { text: 'Instagram', url: 'https://www.instagram.com/my_name_is_utilla/' },
+    ],
   },
+  talk: 'I welcome new opportunities and collaborative projects, as well as individual work and speaking engagements. For any inquiries, please reach out to me.',
 };

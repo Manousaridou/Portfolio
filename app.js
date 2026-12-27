@@ -206,63 +206,64 @@ addEventListener('pointerup', () => {
 addEventListener('pointercancel', () => { drag = null; slider.last = 0; });
 const openChapter = i => { note(i, .12); location.hash = slug(CHAPTERS[i]); };
 
-/* ---------- The gem: one wedge per chapter, turns with the slider ---------- */
-const gem = { off: 0, live: 1, ring: 0, hover: -1, angle: 0 };
-{
-  const r = random(5), polar = (deg, R) => [Math.cos(deg * Math.PI / 180) * R, Math.sin(deg * Math.PI / 180) * R];
-  const j = (v, a) => v + (r() - .5) * a, S = 360 / N;
-  const inner = CHAPTERS.map((_, i) => [...polar(j((i - .5) * S, 10), j(.5, .12)), j(.42, .3)]);
-  const outer = CHAPTERS.map((_, i) => [...polar(j((i - .5) * S, 6), j(.93, .12)), j(-.1, .3)]);
-  gem.wedges = CHAPTERS.map((ch, i) => {
-    const n = (i + 1) % N, m = [...polar(j(i * S, 16), j(.6, .14)), j(.4, .4)], M = [...polar(j(i * S, 12), j(.98, .08)), j(-.1, .3)], C = [0, 0, .75];
-    return { col: rgb(ch.c), tris: [[C, inner[i], m], [C, m, inner[n]], [inner[i], outer[i], M], [inner[i], M, m], [m, M, inner[n]], [inner[n], M, outer[n]]] };
-  });
-}
-function drawGem(x, cx, cy, R, t, { turn, live = 0, grow = () => 1 }) {
-  gem.wedges.forEach((w, i) => {
-    const g = grow(i); if (g <= 0) return;
-    const d = wrap(i - turn), dir = (i - turn) * Math.PI * 2 / N, on = Math.max(0, 1 - Math.abs(d)) * live;
-    const out = (on * .1 + (gem.hover === i ? .045 : 0) + (1 - g) * .5) * R, ca = Math.cos(turn * Math.PI * 2 / N), sa = Math.sin(turn * Math.PI * 2 / N);
-    const ox = cx + Math.cos(dir) * out, oy = cy + Math.sin(dir) * out;
-    x.lineWidth = 1;
-    const at = v => { const z = v[2] + .05 * Math.sin(t * .7 + v[0] * 5); return [ox + ((v[0] * ca + v[1] * sa) + z * light.x * .07) * R * g, oy + ((v[1] * ca - v[0] * sa) + z * light.y * .07) * R * g, z]; };
-    w.tris.forEach(([a, b, c]) => face(x, at(a), at(b), at(c), w.col, R * .8, .42));
-  });
-}
-function ringText(x, cx, cy, R, size, turn, live, ink) {
-  x.font = `${size}px "DM Mono", monospace`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = ink;
-  const cw = x.measureText('M').width * 1.06;
+/* ---------- The glass cube: one face per chapter, turns with the slider (built in cube.js) ---------- */
+const gem = { cube: null, hover: -1, front: -1, drag: null, vx: 0, vy: 0, snap: false, grow: still ? 1 : 0, on: still, paper: '', failed: false };
+import('./cube.js').then(m => { gem.cube = m.createCube($('gem')); }).catch(e => { gem.failed = true; console.warn('Glass cube is unavailable:', e); });
+
+function flower(x, cx, cy, R, grow = () => 1) {          // flat flower: the intro, and the stand-in when there is no WebGL
   CHAPTERS.forEach((ch, i) => {
-    const on = Math.max(0, 1 - Math.abs(wrap(i - turn))) * live, mid = (i - turn) * Math.PI * 2 / N, chars = [...ch.name];
-    x.globalAlpha = gem.ring * lerp(.72, 1, Math.max(on, 1 - live, gem.hover === i ? 1 : 0));
-    chars.forEach((c, k) => {
-      const a = mid + (k - (chars.length - 1) / 2) * cw / R, r = R + on * R * .07;
-      x.save(); x.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r); x.rotate(a + Math.PI / 2); x.fillText(c, 0, 0); x.restore();
-    });
+    const g = grow(i), a = (i / N - .25) * Math.PI * 2; if (g <= 0) return;
+    x.fillStyle = ch.c === CHAPTERS[0].c ? '#39a6dd' : ch.c;
+    x.beginPath(); x.arc(cx + Math.cos(a) * R * .62 * g, cy + Math.sin(a) * R * .62 * g, R * .33 * g, 0, 7); x.fill();
   });
-  x.globalAlpha = 1;
+  x.fillStyle = '#e8432e'; x.beginPath(); x.arc(cx, cy, R * .24 * Math.max(0, grow(0)), 0, 7); x.fill();
 }
-// largest type size (per unit of radius) at which the longest neighbours still leave a gap
-const RING = Math.PI * 2 / N / (Math.max(...CHAPTERS.map((c, i) => (c.name.length + CHAPTERS[(i + 1) % N].name.length) / 2 + 1.6)) * .636);
-const gemSize = (w, h) => Math.min(w, h * 1.02) * .5 / 1.4;
+const pixel = el('canvas', { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
 function layoutGem(t, dt) {
-  const home = view !== 'about';
-  if (home) gem.off += (Math.round(gem.off / N) * N - gem.off) * (1 - Math.exp(-dt * 4)); else if (!still) gem.off += dt * .1;
-  gem.live += ((home ? 1 : 0) - gem.live) * (1 - Math.exp(-dt * 4));
-  gem.ring = root.classList.contains('boot') ? 0 : still ? 1 : Math.min(1, gem.ring + dt * 1.8);
-  const turn = gem.angle = slider.p + gem.off, cv = $('gem'), f = fit(cv); if (!f) return;
-  const { x, w, h, d } = f, R = gemSize(w, h);
-  x.clearRect(0, 0, w, h);
-  drawGem(x, w / 2, h / 2, R, t, { turn, live: gem.live });
-  ringText(x, w / 2, h / 2, R * 1.24, Math.min(14 * d, R * 1.24 * RING), turn, gem.live, getComputedStyle(cv).color);
+  const cv = $('gem'), C = gem.cube, home = view !== 'about';
+  if (!C) { if (gem.failed) { const f = fit(cv); if (f) { f.x.clearRect(0, 0, f.w, f.h); flower(f.x, f.w / 2, f.h / 2, Math.min(f.w, f.h) * .34); } } return; }
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const bg = getComputedStyle(cv.parentNode).backgroundColor;
+  if (bg !== gem.paper) { gem.paper = bg; pixel.fillStyle = bg; pixel.fillRect(0, 0, 1, 1); C.paper(...pixel.getImageData(0, 0, 1, 1).data); }
+  if (gem.snap && Math.abs(slider.to - slider.p) < .01) gem.snap = false;
+  if (!gem.drag?.moved) {
+    if (home) C.follow(gem.snap ? slider.to : slider.p, still ? 1 : 1 - Math.exp(-dt * 9));
+    else if (!still) { C.spin(gem.vx + dt * .16, gem.vy); gem.vx *= Math.exp(-dt * 3); gem.vy *= Math.exp(-dt * 3); }
+  }
+  if (gem.on) gem.grow += (1 - gem.grow) * (1 - Math.exp(-dt * 4));
+  const front = home ? mod(slider.p) : C.front();
+  if (front !== gem.front) { gem.front = front; $('face').textContent = CHAPTERS[front].name; }
+  nameFace();
+  C.render(w, h, Math.min(devicePixelRatio || 1, 2), still ? 0 : Math.sin(t * .45) * .09, gem.grow);
 }
-function wedgeAt(e) {
-  const b = $('gem').getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
-  return Math.hypot(dx, dy) > gemSize(b.width, b.height) * 1.38 ? -1 : mod(Math.atan2(dy, dx) / (Math.PI * 2) * N + gem.angle);
+function faceAt(e) {
+  const b = $('gem').getBoundingClientRect();
+  return gem.cube ? gem.cube.pick((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2) : -1;
 }
-$('gem').onpointermove = e => { gem.hover = wedgeAt(e); $('gem').style.cursor = gem.hover < 0 ? '' : 'pointer'; };
-$('gem').onpointerleave = () => { gem.hover = -1; };
-$('gem').onclick = e => { const i = wedgeAt(e); if (i < 0) return; view === 'home' && i !== mod(slider.to) ? goTo(i) : openChapter(i); };
+function nameFace() {                                    // the cube also moves under a resting cursor
+  const cv = $('gem'), i = gem.at && !gem.drag ? faceAt(gem.at) : -1; if (i === gem.hover) return;
+  gem.hover = i; if (i < 0) delete cv.dataset.tag; else cv.dataset.tag = CHAPTERS[i].name;
+  if (cv.matches(':hover')) { if (i >= 0) $('tag').textContent = CHAPTERS[i].name; $('tag').classList.toggle('on', i >= 0 && !phone.matches); }
+}
+{
+  const cv = $('gem');
+  const hover = e => { gem.at = { clientX: e.clientX, clientY: e.clientY }; nameFace(); };
+  cv.onpointerdown = e => { if (e.button) return; gem.drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false }; gem.vx = gem.vy = 0; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => {
+    const d = gem.drag; if (!d) { if (e.pointerType === 'mouse') hover(e); return; }
+    if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6 && gem.cube) { d.moved = true; nameFace(); cv.classList.add('drag'); }
+    if (d.moved) { gem.vx = (e.clientX - d.x) * .0075; gem.vy = (e.clientY - d.y) * .0075; gem.cube.spin(gem.vx, gem.vy); }
+    d.x = e.clientX; d.y = e.clientY;
+  };
+  const drop = () => { const d = gem.drag; gem.drag = null; cv.classList.remove('drag'); if (d?.moved && view === 'home') { gem.snap = true; goTo(gem.cube.front()); } return d; };
+  cv.onpointerup = e => {                                 // let go: the nearest face becomes the chapter; a plain click opens it
+    const d = drop(); if (!d || d.moved) return;
+    const i = faceAt(e); if (i < 0) return;
+    view === 'home' && i !== mod(slider.to) ? goTo(i) : openChapter(i);
+  };
+  cv.onpointercancel = drop;
+  cv.onpointerleave = () => { gem.at = null; nameFace(); };
+}
 
 /* ---------- Project ---------- */
 const detail = $('detail'), about = $('bio');
@@ -327,13 +328,14 @@ function fillAbout() {
   const h = words(el('h1', { tabIndex: -1 }), ABOUT.title);
   const text = el('div', {}, ...ABOUT.text.map(t => words(el('p'), t)));
   const photo = el('span', { className: 'portrait' }, el('span', { className: 'grow' }, media(ABOUT.photo, CHAPTERS[4], 97, [3, 4])));
-  const lists = Object.entries(ABOUT.lists).map(([k, items]) => pair(k, el('ul', {}, ...items.map((it, n) => {
+  const lists = Object.entries(ABOUT.lists).map(([k, items]) => pair(k, el('ul', { className: items[0]?.year ? 'jobs' : '' }, ...items.map((it, n) => {
     const li = el('li');
-    if (it.url) { const a = el('a', { href: it.url, target: '_blank', rel: 'noopener' }); li.append(roll(a, it.text)); a.append(arrow()); } else words(li, it, n);
+    if (it.year) li.append(words(el('span', { className: 'mono' }), it.year, n), el('span', {}, words(el('b'), it.text, n), words(el('small'), it.note || '', n + 1)), words(el('span', { className: 'mono' }), it.place || '', n + 2));
+    else if (it.url) { const a = el('a', { href: it.url, target: '_blank', rel: 'noopener' }); li.append(roll(a, it.text)); a.append(arrow()); } else words(li, it, n);
     return li;
   }))));
-  const mail = el('a', { href: 'mailto:' + SITE.email }); roll(mail, SITE.email).append(arrow());
-  about.replaceChildren(el('div', { className: 'pair' }, h), pair('Info', text, false), pair('', photo, false), ...lists, pair('Let’s talk', el('ul', {}, el('li', {}, mail))));
+  const mail = el('a', { href: 'mailto:' + SITE.email }); roll(mail, SITE.email).append(arrow()); mail.className = 'out';
+  about.replaceChildren(el('div', { className: 'pair' }, h), pair('Info', text, false), pair('', photo, false), ...lists, pair('Let’s talk', el('div', {}, words(el('p'), ABOUT.talk || ''), el('p', {}, mail))));
 }
 fillAbout();
 function showAbout() {
@@ -347,6 +349,7 @@ function route() {
   const h = location.hash, i = CHAPTERS.findIndex(c => h === '#' + slug(c)), was = view;
   view = h === '#about' ? 'about' : i >= 0 ? 'project' : 'home';
   root.dataset.view = view; clearTimeout(swap); glide = null;
+  gem.at = null; gem.hover = -1; delete $('gem').dataset.tag; $('tag').classList.remove('on');
   document.querySelectorAll('header nav a').forEach(a => a.hash === (view === 'about' ? '#about' : '#work') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (viewer.open) closeViewer(true);
   about.hidden = view !== 'about';
@@ -492,7 +495,7 @@ function frameTasks() { return frameTasks.list ??= []; }
   const g = el('div', { className: 'grain' }); g.style.background = `url(${c.toDataURL()})`; g.setAttribute('aria-hidden', 'true'); document.body.append(g);
 }
 
-/* ---------- Intro: the gem assembles, the screen shatters, the gem lands in its place ---------- */
+/* ---------- Intro: a flower opens, the screen shatters, the cube grows in its place ---------- */
 function intro() {
   const box = el('div', { className: 'intro' }), cv = el('canvas'), label = words(el('p'), SITE.name); box.append(cv, label); box.setAttribute('aria-hidden', 'true');
   document.body.append(box); void box.offsetWidth; label.classList.add('in');
@@ -502,23 +505,22 @@ function intro() {
   let t0 = null, gone = false;
   const finish = () => {
     if (gone) return; gone = true;
-    $('gem').style.transition = 'none'; box.remove(); root.classList.remove('boot');
-    void $('gem').offsetWidth; $('gem').style.transition = '';
+    gem.on = true; box.remove(); root.classList.remove('boot');
   };
   setTimeout(finish, 5000);                              // never leave a visitor behind the intro
   return now => {
     if (gone) return false;
     t0 ??= now; const t = (now - t0) / 1000, k = clamp((t - BREAK) / LEN, 0, 1), f = fit(cv); if (!f) return true;
     const { x, w, h, d } = f; x.clearRect(0, 0, w, h); x.lineWidth = 1;
-    if (t > BREAK && !box.classList.contains('go')) { box.classList.add('go'); document.querySelector('.panels').style.visibility = 'visible'; route(); }
+    if (t > BREAK && !box.classList.contains('go')) { box.classList.add('go'); gem.on = true; document.querySelector('.panels').style.visibility = 'visible'; route(); }
     shards.tris.forEach((tri, i) => {
       const s = 1 - io(clamp((k * 1.65 - delay[i]) / 1, 0, 1)); if (s <= 0) return;
       const p = tri.map(q => shards.pts[q]), cx = (p[0].x + p[1].x + p[2].x) / 3, cy = (p[0].y + p[1].y + p[2].y) / 3;
       face(x, ...p.map(q => [(cx + (q.x - cx) * s) * w, (cy + (q.y - cy) * s) * h, q.z]), shards.color, w / X, .16);
     });
-    const b = $('gem').getBoundingClientRect(), R0 = Math.min(w, h) * .13, land = view !== 'project' && b.width, m = io(k);
-    const R1 = land ? gemSize(b.width, b.height) * d : 0, x1 = land ? (b.left + b.width / 2) * d : w / 2, y1 = land ? (b.top + b.height / 2) * d : h / 2;
-    drawGem(x, lerp(w / 2, x1, m), lerp(h * .44, y1, m), lerp(R0, R1, m), now / 1000, { turn: slider.p + gem.off - (1 - ease(clamp(t / 1.3, 0, 1))) * 1.5, live: m * gem.live, grow: i => ease(clamp((t - .1 - i * .09) / .6, 0, 1)) });
+    x.globalAlpha = 1 - clamp(k * 2.6, 0, 1);
+    flower(x, w / 2, h * .44, Math.min(w, h) * .13 * (1 + k * .5), i => ease(clamp((t - .1 - i * .09) / .6, 0, 1)));
+    x.globalAlpha = 1;
     if (k >= 1) { finish(); return false; }
     return true;
   };
