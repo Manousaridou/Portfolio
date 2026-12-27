@@ -1,0 +1,548 @@
+/* Content lives in content.js. This file is layout logic and motion only. */
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const root = document.documentElement;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone = matchMedia('(max-width: 900px)');
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const N = CHAPTERS.length;
+const wrap = d => ((d % N) + N * 1.5) % N - N / 2;       // shortest way round the loop
+const mod = i => ((Math.round(i) % N) + N) % N;
+const pad2 = n => String(n).padStart(2, '0');
+const slug = ch => 'work/' + ch.name.toLowerCase().replaceAll(' ', '-');
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const NIGHT = '#0c1614';
+
+let view = null;
+
+/* ---------- Text helpers ---------- */
+function words(node, text, start = 0) {                  // each word slides up from behind a mask
+  text.split(' ').forEach((t, i) => {
+    const s = el('span', {}, t); s.style.setProperty('--i', start + i);
+    node.append(i ? ' ' : '', el('span', { className: 'w' }, s));
+  });
+  return node;
+}
+function roll(node, text) {                              // letters roll over on hover
+  const r = el('span', { className: 'roll' }); r.setAttribute('aria-hidden', 'true');
+  [...text].forEach((c, k) => { const s = el('span', {}, c); s.dataset.c = c; s.style.setProperty('--k', k); r.append(s); });
+  node.setAttribute('aria-label', text); node.replaceChildren(r);
+  return node;
+}
+const ARROW = '<svg viewBox="0 0 12 12"><path d="M2 10 10 2M4 2h6v6"/></svg>';
+const arrow = () => { const a = el('span', { className: 'arrow', innerHTML: ARROW + ARROW }); a.setAttribute('aria-hidden', 'true'); return a; };
+
+/* ---------- Cut glass: triangles that catch a moving light ---------- */
+const light = { x: -.5, y: -.6, tx: -.5, ty: -.6 };
+addEventListener('pointermove', e => { light.tx = e.clientX / innerWidth * 2 - 1; light.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+
+function face(x, a, b, c, col, unit, k = .36, lo = -.3, hi = .3) {
+  const ux = (b[0] - a[0]) / unit, uy = (b[1] - a[1]) / unit, uz = b[2] - a[2];
+  const vx = (c[0] - a[0]) / unit, vy = (c[1] - a[1]) / unit, vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz; const nz = ux * vy - uy * vx;
+  const m = Math.hypot(nx, ny, nz) * (nz < 0 ? -1 : 1) || 1; nx /= m; ny /= m;
+  const s = clamp((nx * light.x + ny * light.y) * k, lo, hi), to = s > 0 ? 255 : 0, q = Math.abs(s);
+  x.fillStyle = x.strokeStyle = `rgb(${col.map(v => Math.round(lerp(v, to, q))).join()})`;
+  x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(c[0], c[1]); x.closePath(); x.fill(); x.stroke();
+}
+const random = seed => { let s = seed * 7919 % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
+
+const seen = new Set();
+const watch = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)));
+
+function glass(color, seed, X = 3, Y = 5) {
+  const r = random(seed), pts = [], tris = [];
+  for (let i = 0; i < 6; i++) r();
+  for (let y = 0; y <= Y; y++) for (let x = 0; x <= X; x++) {
+    const inX = x % X > 0, inY = y % Y > 0;
+    pts.push({ x: (x + (inX ? r() * .7 - .35 : 0)) / X, y: (y + (inY ? r() * .7 - .35 : 0)) / Y, z: r() * 1.1, mx: inX * .012, my: inY * .012, f: r() * 6.3 });
+  }
+  for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
+    const a = y * (X + 1) + x, b = a + 1, c = a + X + 1, d = c + 1;
+    r() > .35 ? tris.push([a, b, c], [b, d, c]) : tris.push([a, b, d], [a, d, c]);
+  }
+  const cv = el('canvas'); cv.setAttribute('aria-hidden', 'true');
+  const [R, G, B] = rgb(color), dark = (.299 * R + .587 * G + .114 * B) < 120;
+  cv.glass = { color: [R, G, B], pts, tris, X, Y, lo: dark ? -.34 : -.17, hi: dark ? .17 : .34 };   // keeps text on the glass readable
+  watch.observe(cv);
+  return cv;
+}
+function fit(cv) {
+  const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d);
+  if (!w || !h) return null;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return { x: cv.getContext('2d'), w, h, d };
+}
+function paint(cv, t) {
+  const f = fit(cv); if (!f) return;
+  const { pts, tris, color, X, Y, lo, hi } = cv.glass, unit = Math.max(f.w / X, f.h / Y);
+  f.x.lineWidth = 1;
+  const P = pts.map(p => [(p.x + p.mx * Math.sin(t * .5 + p.f)) * f.w, (p.y + p.my * Math.cos(t * .4 + p.f)) * f.h, p.z + .12 * Math.sin(t * .6 + p.f)]);
+  tris.forEach(([a, b, c]) => face(f.x, P[a], P[b], P[c], color, unit, .4, lo, hi));
+}
+
+/* ---------- Media: picture, video, or glass while there is nothing yet ---------- */
+function media(item, ch, seed, grid) {
+  const box = el('span', { className: 'media' });
+  if (item.image) box.append(el('img', { src: item.image, alt: item.alt || '', decoding: 'async' }));
+  else if (item.video) {
+    const v = el('video', { src: item.video, muted: true, loop: true, playsInline: true, preload: 'auto' });
+    v.setAttribute('muted', ''); if (!still) v.play().catch(() => {});
+    box.append(v);
+  } else box.append(glass(ch.c, seed, ...(grid || [3, 5])));
+  return box;
+}
+const isMedia = item => !!(item.image || item.video);
+const seedOf = (i, k) => i * 31 + k * 7 + 11;
+
+/* ---------- Sound ---------- */
+let ac = null, soundOn = false;
+function note(i, vol) {
+  if (!soundOn) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.value = [220, 261.6, 293.7, 329.6, 392, 440][i % 6];
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.2);
+}
+$('sound').onclick = () => { soundOn = !soundOn; ac ??= new AudioContext(); ac.resume(); $('sound').setAttribute('aria-pressed', soundOn); note(3, .1); };
+$('invert').onclick = () => $('invert').setAttribute('aria-pressed', root.classList.toggle('inv'));
+
+/* ---------- Fixed text ---------- */
+$('name').textContent = SITE.name;
+document.querySelectorAll('[data-roll]').forEach(a => roll(a, a.textContent));
+roll($('mail'), SITE.email).append(arrow()); $('mail').href = 'mailto:' + SITE.email;
+
+/* ---------- Home: slider ---------- */
+const stage = $('stage'), slider = { p: 0, to: 0, open: 1, last: 0, dir: 0, busy: false };
+const slides = CHAPTERS.map((ch, i) => {
+  const s = el('div', { className: 'slide' }, media(ch.hero, ch, seedOf(i, 0)));
+  if (isMedia(ch.hero)) s.append(el('span', { className: 'shade' }));
+  s.style.setProperty('--c', ch.c); $('slides').append(s);
+  return s;
+});
+const cats = CHAPTERS.map(ch => { const s = el('span', {}, ch.meta.Category || ''); $('cats').append(s); return s; });
+const names = CHAPTERS.map((ch, i) => {
+  const a = el('a', { href: '#' + slug(ch) }, ch.name);
+  a.onclick = e => { if (mod(slider.to) !== i) { e.preventDefault(); goTo(i); } };
+  a.onfocus = () => { if (a.matches(':focus-visible')) goTo(i); };
+  $('names').append(a); return a;
+});
+const ticks = Array.from({ length: 13 }, () => { const t = el('i'); $('ticks').append(t); return t; });
+
+function goTo(i) { slider.to += wrap(i - slider.to); slider.last = 0; if (still) { slider.p = slider.to; slider.open = 1; } }
+function push(amount) {                                  // wheel, drag and arrow keys end up here
+  slider.to = clamp(slider.to + amount, slider.p - 2.5, slider.p + 2.5);
+  slider.dir = Math.sign(amount) || slider.dir; slider.last = performance.now(); slider.busy = true;
+}
+function settle() {
+  const base = Math.floor(slider.to), part = slider.to - base;
+  slider.to = slider.dir > 0 ? base + (part > .14) : base + (part > .86);
+  slider.busy = false;
+}
+
+let shown = -1;
+function layoutStage(now, dt) {
+  const S = slider;
+  if (S.busy && now - S.last > 140 && !drag) settle();
+  if (still) { S.p = S.to; S.open = 1; }
+  S.p += (S.to - S.p) * (1 - Math.exp(-dt * 7));
+  const rest = !S.busy && Math.abs(S.to - S.p) < .03;
+  if (rest && Math.abs(S.to - S.p) < .0005) S.p = S.to;
+  S.open += ((rest ? 1 : 0) - S.open) * (1 - Math.exp(-dt * (rest ? 5 : 10)));
+  if (rest && S.open > .999) S.open = 1;
+
+  const W = stage.clientWidth, H = stage.clientHeight; if (!W) return;
+  const inset = phone.matches ? 20 : 32, fw = W - 2 * inset, fh = H * .76, tw = W * .28, th = tw * .78, gap = 40, step = fh / 2 + gap + th / 2;
+  slides.forEach((s, i) => {
+    const d = wrap(i - S.p), far = Math.abs(d), a = Math.min(1, far), sg = Math.sign(d), o = S.open * (1 - a);
+    s.hidden = far > 1.7; if (s.hidden) return;
+    const w = lerp(lerp(fw, tw, a), W, o), h = lerp(lerp(fh, th, a), H, o);
+    const y = sg * (a * step + Math.max(0, far - 1) * (th + gap) + S.open * a * (H - fh) / 2);
+    const k = Math.max(w / W, h / H), ix = (W - w / k) / 2, iy = (H - h / k) / 2;
+    s.style.zIndex = 10 - Math.round(far * 4);
+    s.style.transform = `translate3d(0,${y.toFixed(2)}px,0) scale(${k.toFixed(4)})`;
+    s.style.clipPath = `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px round ${(6 * (1 - o) / k).toFixed(1)}px)`;
+  });
+
+  const row = parseFloat(getComputedStyle($('cats')).fontSize) * 1.75;
+  [cats, names].forEach(list => list.forEach((n, i) => {
+    const d = wrap(i - S.p), far = Math.abs(d);
+    n.style.visibility = view === 'home' && far < 1.4 ? 'visible' : 'hidden';
+    n.style.opacity = far < .5 ? 1 : clamp(1.75 - far * .95, 0, 1);
+    n.style.transform = `translateY(${(d * row).toFixed(2)}px) scale(${lerp(1, .78, Math.min(1, far)).toFixed(3)})`;
+  }));
+  $('idx').style.opacity = $('yr').style.opacity = clamp(S.open * 1.5 - .5, 0, 1).toFixed(3);
+  const f = S.p * 4 - Math.floor(S.p * 4);
+  ticks.forEach((t, j) => {
+    const q = j - 6 - f, near = Math.max(0, 1 - Math.abs(q));
+    t.style.transform = `translateY(${(q * row / 4).toFixed(2)}px) scaleX(${lerp(.42, 1, near).toFixed(3)})`;
+    t.style.opacity = clamp(1.15 - Math.abs(q) * .16, 0, 1);
+  });
+
+  const i = mod(S.p);
+  if (i !== shown) {
+    shown = i; const ch = CHAPTERS[i];
+    stage.style.setProperty('--on', isMedia(ch.hero) ? '#fff' : ch.on);
+    $('idx').textContent = pad2(i + 1); $('yr').textContent = ch.meta.Year || '';
+    names.forEach((n, k) => k === i ? n.setAttribute('aria-current', 'true') : n.removeAttribute('aria-current'));
+    if (view === 'home') { tone(); note(i, .06); }
+  }
+}
+
+let drag = null;
+stage.onpointerdown = e => { if (view === 'home' && e.button === 0) drag = { y: e.clientY, x: e.clientX, moved: 0, link: e.target.closest('a') }; };
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dy = e.clientY - drag.y; drag.y = e.clientY; drag.moved += Math.abs(dy);
+  if (drag.moved > 6) push(-dy / (stage.clientHeight * .42));
+});
+addEventListener('pointerup', () => {
+  if (!drag) return;
+  const { moved, link } = drag; drag = null;
+  if (moved > 6) { slider.last = 0; return; }
+  if (!link && stage.matches(':hover, :active')) openChapter(mod(slider.to));
+});
+addEventListener('pointercancel', () => { drag = null; slider.last = 0; });
+const openChapter = i => { note(i, .12); location.hash = slug(CHAPTERS[i]); };
+
+/* ---------- The gem: one wedge per chapter, turns with the slider ---------- */
+const gem = { off: 0, live: 1, ring: 0, hover: -1, angle: 0 };
+{
+  const r = random(5), polar = (deg, R) => [Math.cos(deg * Math.PI / 180) * R, Math.sin(deg * Math.PI / 180) * R];
+  const j = (v, a) => v + (r() - .5) * a, S = 360 / N;
+  const inner = CHAPTERS.map((_, i) => [...polar(j((i - .5) * S, 10), j(.5, .12)), j(.42, .3)]);
+  const outer = CHAPTERS.map((_, i) => [...polar(j((i - .5) * S, 6), j(.93, .12)), j(-.1, .3)]);
+  gem.wedges = CHAPTERS.map((ch, i) => {
+    const n = (i + 1) % N, m = [...polar(j(i * S, 16), j(.6, .14)), j(.4, .4)], M = [...polar(j(i * S, 12), j(.98, .08)), j(-.1, .3)], C = [0, 0, .75];
+    return { col: rgb(ch.c), tris: [[C, inner[i], m], [C, m, inner[n]], [inner[i], outer[i], M], [inner[i], M, m], [m, M, inner[n]], [inner[n], M, outer[n]]] };
+  });
+}
+function drawGem(x, cx, cy, R, t, { turn, live = 0, grow = () => 1 }) {
+  gem.wedges.forEach((w, i) => {
+    const g = grow(i); if (g <= 0) return;
+    const d = wrap(i - turn), dir = (i - turn) * Math.PI * 2 / N, on = Math.max(0, 1 - Math.abs(d)) * live;
+    const out = (on * .1 + (gem.hover === i ? .045 : 0) + (1 - g) * .5) * R, ca = Math.cos(turn * Math.PI * 2 / N), sa = Math.sin(turn * Math.PI * 2 / N);
+    const ox = cx + Math.cos(dir) * out, oy = cy + Math.sin(dir) * out;
+    x.lineWidth = 1;
+    const at = v => { const z = v[2] + .05 * Math.sin(t * .7 + v[0] * 5); return [ox + ((v[0] * ca + v[1] * sa) + z * light.x * .07) * R * g, oy + ((v[1] * ca - v[0] * sa) + z * light.y * .07) * R * g, z]; };
+    w.tris.forEach(([a, b, c]) => face(x, at(a), at(b), at(c), w.col, R * .8, .42));
+  });
+}
+function ringText(x, cx, cy, R, size, turn, live, ink) {
+  x.font = `${size}px "DM Mono", monospace`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = ink;
+  const cw = x.measureText('M').width * 1.06;
+  CHAPTERS.forEach((ch, i) => {
+    const on = Math.max(0, 1 - Math.abs(wrap(i - turn))) * live, mid = (i - turn) * Math.PI * 2 / N, chars = [...ch.name];
+    x.globalAlpha = gem.ring * lerp(.72, 1, Math.max(on, 1 - live, gem.hover === i ? 1 : 0));
+    chars.forEach((c, k) => {
+      const a = mid + (k - (chars.length - 1) / 2) * cw / R, r = R + on * R * .07;
+      x.save(); x.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r); x.rotate(a + Math.PI / 2); x.fillText(c, 0, 0); x.restore();
+    });
+  });
+  x.globalAlpha = 1;
+}
+// largest type size (per unit of radius) at which the longest neighbours still leave a gap
+const RING = Math.PI * 2 / N / (Math.max(...CHAPTERS.map((c, i) => (c.name.length + CHAPTERS[(i + 1) % N].name.length) / 2 + 1.6)) * .636);
+const gemSize = (w, h) => Math.min(w, h * 1.02) * .5 / 1.4;
+function layoutGem(t, dt) {
+  const home = view !== 'about';
+  if (home) gem.off += (Math.round(gem.off / N) * N - gem.off) * (1 - Math.exp(-dt * 4)); else if (!still) gem.off += dt * .1;
+  gem.live += ((home ? 1 : 0) - gem.live) * (1 - Math.exp(-dt * 4));
+  gem.ring = root.classList.contains('boot') ? 0 : still ? 1 : Math.min(1, gem.ring + dt * 1.8);
+  const turn = gem.angle = slider.p + gem.off, cv = $('gem'), f = fit(cv); if (!f) return;
+  const { x, w, h, d } = f, R = gemSize(w, h);
+  x.clearRect(0, 0, w, h);
+  drawGem(x, w / 2, h / 2, R, t, { turn, live: gem.live });
+  ringText(x, w / 2, h / 2, R * 1.24, Math.min(14 * d, R * 1.24 * RING), turn, gem.live, getComputedStyle(cv).color);
+}
+function wedgeAt(e) {
+  const b = $('gem').getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
+  return Math.hypot(dx, dy) > gemSize(b.width, b.height) * 1.38 ? -1 : mod(Math.atan2(dy, dx) / (Math.PI * 2) * N + gem.angle);
+}
+$('gem').onpointermove = e => { gem.hover = wedgeAt(e); $('gem').style.cursor = gem.hover < 0 ? '' : 'pointer'; };
+$('gem').onpointerleave = () => { gem.hover = -1; };
+$('gem').onclick = e => { const i = wedgeAt(e); if (i < 0) return; view === 'home' && i !== mod(slider.to) ? goTo(i) : openChapter(i); };
+
+/* ---------- Project ---------- */
+const detail = $('detail'), about = $('bio');
+const reveal = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); } }), { threshold: .06 });
+let tiles = [];
+
+function fillLeft(ch) {
+  const box = $('project'), h = words(el('h1', { tabIndex: -1 }), ch.name), dl = el('dl');
+  Object.entries({ Info: ch.about, ...ch.meta }).forEach(([k, v], n) => {
+    const row = el('div', {}, words(el('dt'), k, n * 2), words(el('dd'), v, n * 2 + 1)); row.style.setProperty('--n', n); dl.append(row);
+  });
+  box.classList.remove('in', 'out'); box.replaceChildren(h, dl); box.scrollTop = 0;
+  void box.offsetWidth; box.classList.add('in');
+}
+function tileFor(ch, i, item, k) {
+  const hero = k === 0, b = el('button', { type: 'button', className: `tile ${hero ? 'hero in' : item.size === 'full' ? 'full' : ''} ${isMedia(item) ? 'photo' : ''}` });
+  const grow = el('span', { className: 'grow' }, media(item, ch, seedOf(i, k), hero ? null : item.size === 'full' ? [5, 3] : [3, 4]));
+  if (item.title) grow.append(el('span', { className: 'cap' }, words(el('span', { className: 'mono' }), item.kicker || ''), words(el('b'), item.title, 1)));
+  b.append(grow); b.style.setProperty('--on', ch.on);
+  b.dataset.tag = 'View'; b.setAttribute('aria-label', `View ${ch.name}, ${item.alt || item.title || (hero ? 'cover' : 'picture ' + k)}`);
+  b.onclick = () => openViewer(k);
+  if (!hero) reveal.observe(b);
+  return b;
+}
+function fillRight(ch, i) {
+  const list = [ch.hero, ...ch.tiles];
+  tiles = list.map((item, k) => ({ item, ch, seed: seedOf(i, k), grid: k === 0 ? null : item.size === 'full' ? [5, 3] : [3, 4], node: tileFor(ch, i, item, k) }));
+  const j = (i + 1) % N, nx = CHAPTERS[j];
+  const next = el('a', { className: 'next', href: '#' + slug(nx) });
+  const card = el('span', { className: 'card' }, media(nx.hero, nx, seedOf(j, 0)));
+  const big = roll(el('span', { className: 'big' }), 'Next'); big.removeAttribute('aria-label');
+  next.append(el('span', {}, big, card,
+    el('span', { className: 'row3 mono' }, el('span', {}, `${pad2(j + 1)}/${pad2(N)}`), el('span', {}, nx.meta.Year || ''), el('span', {}, nx.meta.Category || '')),
+    el('h2', {}, nx.name)));
+  next.setAttribute('aria-label', 'Next: ' + nx.name); next.dataset.tag = 'Open';
+  next.onclick = e => { e.preventDefault(); flyTo(card, nx, j); };
+  const grid = el('div', { className: 'tiles' }, ...tiles.map(t => t.node), next);
+  detail.replaceChildren(grid); scroller().scrollTop = 0; detail.scrollTop = 0;
+}
+
+let flying = false;
+function flyTo(card, ch, j) {                            // the "next" card grows into the next cover
+  if (flying) return;
+  const go = () => { location.hash = slug(ch); };
+  if (still || phone.matches) return go();
+  flying = true; glide = null;
+  const a = card.getBoundingClientRect(), b = document.querySelector('.right').getBoundingClientRect();
+  const f = el('div', { className: 'flight' }, media(ch.hero, ch, seedOf(j, 0))), old = card.querySelector('video'), vid = f.querySelector('video');
+  if (old && vid) vid.currentTime = old.currentTime;
+  const put = r => Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  put(a); document.body.append(f); void f.offsetWidth; put(b); $('project').classList.add('out');
+  header.style.setProperty('z-index', 1);
+  setTimeout(() => {
+    go();
+    setTimeout(() => { f.remove(); flying = false; header.style.removeProperty('z-index'); }, 120);
+  }, 880);
+}
+
+/* ---------- About ---------- */
+function fillAbout() {
+  const pair = (label, body, line = true) => { const p = el('div', { className: 'pair' + (line ? ' line' : '') }, words(el('span', { className: 'label' }), label), body); return p; };
+  const h = words(el('h1', { tabIndex: -1 }), ABOUT.title);
+  const text = el('div', {}, ...ABOUT.text.map(t => words(el('p'), t)));
+  const photo = el('span', { className: 'portrait' }, el('span', { className: 'grow' }, media(ABOUT.photo, CHAPTERS[4], 97, [3, 4])));
+  const lists = Object.entries(ABOUT.lists).map(([k, items]) => pair(k, el('ul', {}, ...items.map((it, n) => {
+    const li = el('li');
+    if (it.url) { const a = el('a', { href: it.url, target: '_blank', rel: 'noopener' }); li.append(roll(a, it.text)); a.append(arrow()); } else words(li, it, n);
+    return li;
+  }))));
+  const mail = el('a', { href: 'mailto:' + SITE.email }); roll(mail, SITE.email).append(arrow());
+  about.replaceChildren(el('div', { className: 'pair' }, h), pair('Info', text, false), pair('', photo, false), ...lists, pair('Let’s talk', el('ul', {}, el('li', {}, mail))));
+}
+fillAbout();
+function showAbout() {
+  about.scrollTop = 0;
+  about.querySelectorAll('.pair, .portrait').forEach(n => { n.classList.remove('in'); void n.offsetWidth; reveal.observe(n); });
+}
+
+/* ---------- Routing ---------- */
+let swap = 0;
+function route() {
+  const h = location.hash, i = CHAPTERS.findIndex(c => h === '#' + slug(c)), was = view;
+  view = h === '#about' ? 'about' : i >= 0 ? 'project' : 'home';
+  root.dataset.view = view; clearTimeout(swap); glide = null;
+  document.querySelectorAll('header nav a').forEach(a => a.hash === (view === 'about' ? '#about' : '#work') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (viewer.open) closeViewer(true);
+  about.hidden = view !== 'about';
+  stage.classList.toggle('off', view === 'about');
+
+  if (view === 'project') {
+    const ch = CHAPTERS[i], fromHome = was === 'home' && mod(slider.to) === i && !still;
+    if (fromHome) goTo(i); else { slider.p = slider.to = i; slider.open = 1; slider.busy = false; }
+    root.style.setProperty('--c', ch.c);
+    document.title = `${ch.name} – ${SITE.name}`;
+    detail.hidden = false; detail.classList.toggle('wait', fromHome);
+    fillLeft(ch); fillRight(ch, i);
+    const done = () => {
+      const a = slides[i].querySelector('video'), b = detail.querySelector('.hero video');
+      if (a && b) b.currentTime = a.currentTime;
+      detail.classList.remove('wait'); stage.classList.add('off'); tone();
+    };
+    fromHome ? swap = setTimeout(done, 620) : done();
+    if (was) $('project').querySelector('h1').focus({ preventScroll: true });
+  } else {
+    detail.hidden = true; detail.replaceChildren(); tiles = [];
+    document.title = `${view === 'about' ? 'About' : 'Portfolio'} – ${SITE.name}`;
+    if (view === 'about') { showAbout(); if (was) about.querySelector('h1').focus({ preventScroll: true }); }
+    $('panels').scrollTop = 0;
+  }
+  tone();
+}
+
+/* ---------- Header colour follows whatever is underneath it ---------- */
+const header = document.querySelector('header');
+function tone() {
+  const parts = [header.querySelector('nav'), $('mail')]; let scrim = false;
+  const ink = 'var(--ink)';
+  if (view === 'home' || (view === 'project' && detail.classList.contains('wait'))) {
+    const ch = CHAPTERS[mod(slider.p)], m = isMedia(ch.hero); scrim = m;
+    parts.forEach(p => { p.style.color = m ? '#fff' : ch.on; });
+  } else if (view === 'project') {
+    parts.forEach(p => {
+      const b = p.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+      const t = tiles.find(t => { const r = t.node.firstChild.getBoundingClientRect(); return x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5; });
+      const m = t && isMedia(t.item); scrim ||= m;
+      p.style.color = !t ? ink : m ? '#fff' : t.ch.on;
+    });
+  } else parts.forEach(p => { p.style.color = ink; });
+  header.classList.toggle('scrim', !!scrim);
+}
+
+/* ---------- Scrolling ---------- */
+let glide = null, goal = 0;
+function scroller() { return phone.matches ? $('panels') : view === 'about' ? about : detail; }
+addEventListener('resize', tone);
+$('panels').addEventListener('wheel', e => {
+  if (e.ctrlKey || e.metaKey) return;
+  const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
+  if (view === 'home') { e.preventDefault(); push(clamp(dy, -90, 90) * .002); return; }
+  if (flying || detail.classList.contains('wait')) { e.preventDefault(); return; }
+  const side = e.target.closest?.('.project');
+  if (phone.matches || (side && side.scrollHeight > side.clientHeight + 2)) return;
+  const s = scroller(); e.preventDefault();
+  if (still) { s.scrollTop += dy; return; }
+  if (glide === null) { glide = goal = s.scrollTop; }
+  goal = clamp(goal + dy, 0, s.scrollHeight - s.clientHeight);
+}, { passive: false });
+function scrollHome(done) {
+  const s = scroller(), from = Math.min(s.scrollTop, s.clientHeight * 2.5), t0 = performance.now(), D = clamp(from * .5, 0, 750);
+  glide = null; if (still || from < 4 || document.hidden) { s.scrollTop = 0; return done(); }
+  (function go(now) {
+    const k = clamp((now - t0) / D, 0, 1), e = k < .5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2;
+    s.scrollTop = from * (1 - e); k < 1 ? requestAnimationFrame(go) : done();
+  })(t0);
+}
+$('close').onclick = e => { e.preventDefault(); if (!flying) scrollHome(() => { location.hash = 'work'; }); };
+
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (viewer.open) { if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); return; }
+  if (e.key === 'Escape' && view === 'project') return $('close').click();
+  if (view === 'home') { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); goTo(mod(slider.to + s)); } }
+  else if (!phone.matches && !e.target.closest?.('.scroll')) {
+    const s = scroller(), by = { ArrowDown: 90, ArrowUp: -90, PageDown: s.clientHeight * .9, PageUp: -s.clientHeight * .9 }[e.key];
+    if (by) { e.preventDefault(); if (still) s.scrollTop += by; else { if (glide === null) glide = goal = s.scrollTop; goal = clamp(goal + by, 0, s.scrollHeight - s.clientHeight); } }
+  }
+});
+
+/* ---------- Viewer: a tile grows to full size ---------- */
+const viewer = $('viewer'), frame = $('frame'); let at = 0;
+const place = r => Object.assign(frame.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+function target(k) {
+  const n = tiles[k].node, m = frame.querySelector('img, video');
+  const ratio = (m && (m.naturalWidth || m.videoWidth) / (m.naturalHeight || m.videoHeight)) || n.clientWidth / n.clientHeight;
+  const W = innerWidth * (phone.matches ? .9 : .78), H = innerHeight - (phone.matches ? 170 : 150), w = Math.min(W, H * ratio), h = w / ratio;
+  return { left: (innerWidth - w) / 2, top: (innerHeight - 70 - h) / 2, width: w, height: h };
+}
+function fillFrame(k) {
+  const t = tiles[k]; at = k;
+  frame.style.setProperty('--c', t.ch.c); frame.replaceChildren(media(t.item, t.ch, t.seed, t.grid));
+  const m = frame.querySelector('img, video'), src = t.node.querySelector('video');
+  if (m?.tagName === 'VIDEO' && src) m.currentTime = src.currentTime;
+  m?.addEventListener(m.tagName === 'IMG' ? 'load' : 'loadedmetadata', () => { if (at === k && viewer.classList.contains('in')) place(target(k)); });
+  $('count').textContent = `${k + 1}/${tiles.length}`;
+}
+function openViewer(k) {
+  note(k, .1); clearTimeout(shutting); viewer.showModal(); frame.classList.add('first'); frame.style.opacity = 1;
+  fillFrame(k); place(tiles[k].node.getBoundingClientRect());
+  void frame.offsetWidth; viewer.classList.add('in'); place(target(k));
+}
+function turn(s) {
+  const k = (at + s + tiles.length) % tiles.length; note(k, .06);
+  frame.classList.remove('first'); fillFrame(k); place(target(k));
+  tiles[k].node.classList.add('in'); tiles[k].node.scrollIntoView({ block: 'center' }); glide = null;
+}
+let shutting = 0;
+function closeViewer(now) {
+  const end = () => { clearTimeout(shutting); viewer.close(); frame.replaceChildren(); };
+  viewer.classList.remove('in');
+  if (now || still) return end();
+  place(tiles[at].node.getBoundingClientRect()); shutting = setTimeout(end, 730);
+}
+viewer.oncancel = e => { e.preventDefault(); closeViewer(); };
+viewer.onclick = e => { if (!e.target.closest('.steps')) closeViewer(); };
+$('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
+
+/* ---------- Label that follows the cursor ---------- */
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const tag = $('tag'), c = { x: 0, y: 0, tx: 0, ty: 0 };
+  stage.dataset.tag = 'Open';
+  addEventListener('pointermove', e => {
+    c.tx = e.clientX + 16; c.ty = e.clientY + 18;
+    const n = e.target.closest?.('[data-tag]'), on = !!n && !drag?.moved && !e.target.closest('.names a:not([aria-current])');
+    if (on && !tag.classList.contains('on')) { c.x = c.tx; c.y = c.ty; }
+    if (on) tag.textContent = n.dataset.tag; tag.classList.toggle('on', on);
+  });
+  root.addEventListener('pointerleave', () => tag.classList.remove('on'));
+  frameTasks().push(dt => { const k = still ? 1 : 1 - Math.exp(-dt * 16); c.x = lerp(c.x, c.tx, k); c.y = lerp(c.y, c.ty, k); tag.style.transform = `translate3d(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px,0)`; });
+}
+function frameTasks() { return frameTasks.list ??= []; }
+
+/* ---------- Film grain ---------- */
+{
+  const c = el('canvas', { width: 160, height: 160 }), x = c.getContext('2d'), d = x.createImageData(160, 160), r = random(3);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = r() * 255; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  const g = el('div', { className: 'grain' }); g.style.background = `url(${c.toDataURL()})`; g.setAttribute('aria-hidden', 'true'); document.body.append(g);
+}
+
+/* ---------- Intro: the gem assembles, the screen shatters, the gem lands in its place ---------- */
+function intro() {
+  const box = el('div', { className: 'intro' }), cv = el('canvas'), label = words(el('p'), SITE.name); box.append(cv, label); box.setAttribute('aria-hidden', 'true');
+  document.body.append(box); void box.offsetWidth; label.classList.add('in');
+  const X = Math.max(5, Math.round(innerWidth / 170)), Y = Math.max(5, Math.round(innerHeight / 150)), shards = glass(NIGHT, 21, X, Y).glass;
+  const r = random(9), delay = shards.tris.map(([a]) => shards.pts[a].y * .35 + r() * .3);
+  const ease = k => 1 - (1 - k) ** 3, io = k => k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2, BREAK = 1.25, LEN = 1.15;
+  let t0 = null, gone = false;
+  const finish = () => {
+    if (gone) return; gone = true;
+    $('gem').style.transition = 'none'; box.remove(); root.classList.remove('boot');
+    void $('gem').offsetWidth; $('gem').style.transition = '';
+  };
+  setTimeout(finish, 5000);                              // never leave a visitor behind the intro
+  return now => {
+    if (gone) return false;
+    t0 ??= now; const t = (now - t0) / 1000, k = clamp((t - BREAK) / LEN, 0, 1), f = fit(cv); if (!f) return true;
+    const { x, w, h, d } = f; x.clearRect(0, 0, w, h); x.lineWidth = 1;
+    if (t > BREAK && !box.classList.contains('go')) { box.classList.add('go'); document.querySelector('.panels').style.visibility = 'visible'; route(); }
+    shards.tris.forEach((tri, i) => {
+      const s = 1 - io(clamp((k * 1.65 - delay[i]) / 1, 0, 1)); if (s <= 0) return;
+      const p = tri.map(q => shards.pts[q]), cx = (p[0].x + p[1].x + p[2].x) / 3, cy = (p[0].y + p[1].y + p[2].y) / 3;
+      face(x, ...p.map(q => [(cx + (q.x - cx) * s) * w, (cy + (q.y - cy) * s) * h, q.z]), shards.color, w / X, .16);
+    });
+    const b = $('gem').getBoundingClientRect(), R0 = Math.min(w, h) * .13, land = view !== 'project' && b.width, m = io(k);
+    const R1 = land ? gemSize(b.width, b.height) * d : 0, x1 = land ? (b.left + b.width / 2) * d : w / 2, y1 = land ? (b.top + b.height / 2) * d : h / 2;
+    drawGem(x, lerp(w / 2, x1, m), lerp(h * .44, y1, m), lerp(R0, R1, m), now / 1000, { turn: slider.p + gem.off - (1 - ease(clamp(t / 1.3, 0, 1))) * 1.5, live: m * gem.live, grow: i => ease(clamp((t - .1 - i * .09) / .6, 0, 1)) });
+    if (k >= 1) { finish(); return false; }
+    return true;
+  };
+}
+
+/* ---------- One loop for everything ---------- */
+let before = performance.now(), playIntro = null;
+function loop(now) {
+  const dt = Math.min(.05, (now - before) / 1000), t = still ? 0 : now / 1000; before = now;
+  if (!still) { light.x = lerp(light.x, light.tx + Math.sin(t * .5) * .35, 1 - Math.exp(-dt * 3)); light.y = lerp(light.y, light.ty + Math.cos(t * .4) * .35, 1 - Math.exp(-dt * 3)); }
+  if (!stage.classList.contains('off')) layoutStage(now, dt);
+  if (view === 'project' && !phone.matches) tone();
+  if (view !== 'project' || playIntro) layoutGem(t, dt);
+  seen.forEach(cv => { if (!cv.isConnected) { watch.unobserve(cv); seen.delete(cv); } else if (cv.checkVisibility?.({ visibilityProperty: true }) ?? true) paint(cv, t); });
+  if (glide !== null) {
+    glide += (goal - glide) * (1 - Math.exp(-dt * 9)); const s = scroller();
+    if (Math.abs(goal - glide) < .4) { s.scrollTop = goal; glide = null; } else s.scrollTop = glide;
+  }
+  frameTasks().forEach(f => f(dt));
+  if (playIntro && !playIntro(now)) playIntro = null;
+  requestAnimationFrame(loop);
+}
+
+addEventListener('hashchange', route);
+route();
+if (still) root.classList.remove('boot'); else playIntro = intro();
+requestAnimationFrame(loop);
