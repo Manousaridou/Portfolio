@@ -24,10 +24,11 @@ const SITE = {
    У раздела может быть список projects. Каждый проект — отдельная картинка при листании и своя страница.
    Проект:
      year     показывается внизу справа
-     behance  ссылка на проект, появляется рядом с названием
+     behance  ссылка на проект, появляется рядом с названием, слева и на обложке
      hero     обложка: image или video (video — это лёгкая копия гифки без звука)
               play — фильм со звуком, открывается по клику на обложку; нет play — откроется сама картинка
               bg — цвет фона картинки: она видна целиком, а поля вокруг этого цвета
+              buttons:'top' — кнопки сверху, если внизу картинки важный текст
               shade — насколько затемнить обложку при листании, от 0 до 1
      tiles    что идёт дальше при пролистывании: size 'full' во всю ширину, 'half' в половину, 'third' в треть */
 const SECTIONS = [
@@ -382,14 +383,98 @@ const SECTIONS = [
   },
   {
     name: 'Graphic Design',
-    about: 'Identities, layouts and type with a clear, quiet voice.',
-    label: 'Lorem ipsum',                      // пока проектов нет
-    meta: { Year: 'Lorem', Client: 'Lorem ipsum' },
-    hero: {},
-    tiles: [
-      { size: 'half', kicker: 'Lorem', title: 'Ipsum dolor' },
-      { size: 'half' },
-      { size: 'full', kicker: 'Sit amet', title: 'Consectetur elit' },
+    projects: [
+      {
+        name: 'Lydia Limited Edition',
+        about: 'A marketing campaign for the launch of a limited edition card. The design is inspired by the serene hues of the ocean, which stand for fluidity, trust and stability.',
+        meta: { Year: '2024', Client: 'Lydia', Country: 'France', Role: 'Concept, design, 3D and motion', Results: '900,000 impressions, a reach of 600,000' },
+        behance: 'https://www.behance.net/gallery/201859651/Lydia-Limited-edition',
+        hero: { video: 'media/graphic/lydia/cover.mp4', bg: '#f1f5f9', pos: '100% 100%', buttons: 'top', shade: .6, alt: 'Card holder opening above the words Limited edition of imagination' },
+        tiles: [
+          { size: 'full', video: 'media/graphic/lydia/01.mp4', ratio: '16 / 5', alt: 'Blue glass cards turning in the air' },
+          { size: 'full', image: 'media/graphic/lydia/03.jpg', ratio: '16 / 9', alt: 'Card and card holder on a round stand: objective and target audience' },
+          { size: 'half', image: 'media/graphic/lydia/05.jpg', ratio: '16 / 9', alt: 'Navigating your finances with ease' },
+          { size: 'half', image: 'media/graphic/lydia/07.jpg', ratio: '16 / 9', alt: 'Card standing among blue waves' },
+          { size: 'full', image: 'media/graphic/lydia/04.jpg', ratio: '16 / 9', alt: 'Where your money flows smoothly' },
+          { size: 'full', image: 'media/graphic/lydia/08.jpg', ratio: '4000 / 4257', alt: 'Nine Instagram posts of the campaign' },
+          { size: 'full', image: 'media/graphic/lydia/09.jpg', ratio: '4000 / 2563', alt: 'Description and results of the campaign' },
+          { size: 'half', video: 'media/graphic/lydia/11.mp4', ratio: '800 / 438', alt: 'Process: the card holder in Blender' },
+          { size: 'half', video: 'media/graphic/lydia/12.mp4', ratio: '800 / 438', alt: 'Process: the key visual in Blender' },
+        ],
+      },
+      {
+        name: 'White and Wine',
+        about: 'A magazine for the W and WW company. An easy motif without overloaded elements: calmness, smooth flow, consistent severity and colour.',
+        meta: { Year: '2018', Client: 'W and WW', Country: 'Estonia', Type: 'Magazine' },
+        behance: 'https://www.behance.net/gallery/60637019/W-and-WW',
+        hero: { image: 'media/graphic/white-and-wine/cover.jpg', shade: .55, alt: 'Open magazine with a portrait and the title California’s North Coast' },
+        tiles: [
+          { size: 'full', image: 'media/graphic/white-and-wine/01.jpg', ratio: '5704 / 3782', alt: 'Magazine cover lying on an open spread' },
+          { size: 'half', image: 'media/graphic/white-and-wine/02.jpg', ratio: '17 / 14', alt: 'Spread: birds and flowers' },
+          { size: 'half', image: 'media/graphic/white-and-wine/04.jpg', ratio: '17 / 14', alt: 'Spread: the great things about nature' },
+          { size: 'half', image: 'media/graphic/white-and-wine/05.jpg', ratio: '17 / 14', alt: 'Spread: flowers in the evening light' },
+          { size: 'half', image: 'media/graphic/white-and-wine/06.jpg', ratio: '17 / 14', alt: 'Spread: the siege of castle' },
+          { size: 'full', image: 'media/graphic/white-and-wine/07.jpg', ratio: '17 / 14', alt: 'Spread: the city in the sea' },
+          { size: 'half', image: 'media/graphic/white-and-wine/08.jpg', ratio: '17 / 14', alt: 'Spread: this is the journey' },
+          { size: 'half', image: 'media/graphic/white-and-wine/09.jpg', ratio: '17 / 14', alt: 'Spread: beauty of road' },
+          { size: 'half', image: 'media/graphic/white-and-wine/10.jpg', ratio: '17 / 14', alt: 'Spread: two round windows' },
+          { size: 'half', image: 'media/graphic/white-and-wine/11.jpg', ratio: '17 / 14', alt: 'Magazine cover next to a spread' },
+        ],
+      },
+      {
+        name: 'Gifter Catalogue',
+        about: 'A catalogue for Gifter, a printing house and design studio, with a special offer for hotels.',
+        meta: { Year: '2017', Client: 'Gifter', Country: 'England', Type: 'Catalogue' },
+        behance: 'https://www.behance.net/gallery/57947533/Catalogue',
+        hero: { image: 'media/graphic/gifter/cover.jpg', alt: 'Gifter catalogue, cover and spread on red' },
+        tiles: [
+          { size: 'half', image: 'media/graphic/gifter/01.jpg', ratio: '17 / 14', alt: 'Catalogue cover: printing solutions, graphic design, illustrations' },
+          { size: 'half', image: 'media/graphic/gifter/03.jpg', ratio: '17 / 14', alt: 'Spread: we are Gifter, nice to meet you' },
+          { size: 'full', image: 'media/graphic/gifter/04.jpg', ratio: '17 / 14', alt: 'Close-up of a text page' },
+          { size: 'half', image: 'media/graphic/gifter/05.jpg', ratio: '17 / 14', alt: 'Spread: door hangers and key holders' },
+          { size: 'half', image: 'media/graphic/gifter/06.jpg', ratio: '17 / 14', alt: 'Spread: cards, notes, brochures and envelopes' },
+          { size: 'half', image: 'media/graphic/gifter/07.jpg', ratio: '17 / 14', alt: 'Spread: maps, questionnaires, bags and packages' },
+          { size: 'half', image: 'media/graphic/gifter/08.jpg', ratio: '17 / 14', alt: 'Spread: notebooks, luggage tags and calendars' },
+          { size: 'full', image: 'media/graphic/gifter/09.jpg', ratio: '17 / 14', alt: 'Spread: business cards, folders and items for restaurants' },
+          { size: 'half', image: 'media/graphic/gifter/10.jpg', ratio: '17 / 14', alt: 'Spread: clients and contacts' },
+          { size: 'half', image: 'media/graphic/gifter/11.jpg', ratio: '17 / 14', alt: 'Spread: questionnaire' },
+        ],
+      },
+      {
+        name: 'Pekelmekel Magazine',
+        about: 'A magazine about human beauty, wonderful places and the achievements that move people forward. Everything for inspiration on the go.',
+        meta: { Year: '2016', Type: 'Magazine', Country: 'Belarus', Role: 'Photography, graphic design and art direction' },
+        behance: 'https://www.behance.net/gallery/45599701/Pekelmekel-magazine',
+        hero: { image: 'media/graphic/pekelmekel/cover.jpg', shade: .58, alt: 'Pekelmekel magazine, cover and open pages' },
+        tiles: [
+          { size: 'full', image: 'media/graphic/pekelmekel/02.jpg', ratio: '3 / 2', alt: 'Spread: title page and contents' },
+          { size: 'half', image: 'media/graphic/pekelmekel/03.jpg', ratio: '3 / 2', alt: 'Spread: Bernard Pras' },
+          { size: 'half', image: 'media/graphic/pekelmekel/04.jpg', ratio: '3 / 2', alt: 'Spread: children of the forest' },
+          { size: 'half', image: 'media/graphic/pekelmekel/05.jpg', ratio: '3 / 2', alt: 'Spread: strange beauty' },
+          { size: 'half', image: 'media/graphic/pekelmekel/06.jpg', ratio: '3 / 2', alt: 'Spread: green forest and text' },
+          { size: 'full', image: 'media/graphic/pekelmekel/07.jpg', ratio: '3 / 2', alt: 'Spread: Meine Liebste' },
+          { size: 'half', image: 'media/graphic/pekelmekel/08.jpg', ratio: '3 / 2', alt: 'Spread: sand and water from above' },
+          { size: 'half', image: 'media/graphic/pekelmekel/09.jpg', ratio: '3 / 2', alt: 'Spread: mehndi' },
+          { size: 'full', image: 'media/graphic/pekelmekel/10.jpg', ratio: '3 / 2', alt: 'Open magazine with a leaf drawing' },
+          { size: 'half', image: 'media/graphic/pekelmekel/11.jpg', ratio: '3 / 2', alt: 'Spread: red paper cranes' },
+          { size: 'half', image: 'media/graphic/pekelmekel/12.jpg', ratio: '3 / 2', alt: 'Red paper cranes, close-up' },
+          { size: 'full', image: 'media/graphic/pekelmekel/13.jpg', ratio: '2 / 3', alt: 'All the spreads of the magazine' },
+        ],
+      },
+      {
+        name: 'Posters',
+        about: 'Posters for festivals, an English course and a campaign against plastic in the ocean.',
+        meta: { Year: '2024', Type: 'Posters', Country: 'Thailand' },
+        // behance: 'https://www.behance.net/gallery/…',   // этого проекта на Behance пока нет
+        hero: { video: 'media/graphic/posters/cover.mp4', bg: '#363636', alt: 'Moving poster To Catch the Echo: a tunnel of coloured frames' },
+        tiles: [
+          { size: 'full', image: 'media/graphic/posters/00.jpg', ratio: '1680 / 474', alt: 'All five posters in a row' },
+          { size: 'half', image: 'media/graphic/posters/01.jpg', ratio: '596 / 842', alt: 'Poster Spectrum Unity' },
+          { size: 'half', image: 'media/graphic/posters/04.jpg', ratio: '596 / 842', alt: 'Poster Don’t dress the ocean in plastic' },
+          { size: 'half', image: 'media/graphic/posters/03.jpg', ratio: '596 / 842', alt: 'Poster Speak the future' },
+          { size: 'half', image: 'media/graphic/posters/05.jpg', ratio: '596 / 842', alt: 'Poster Harmony Haven Music Festival 2024' },
+        ],
+      },
     ],
   },
   {

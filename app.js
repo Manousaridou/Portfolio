@@ -102,6 +102,7 @@ function media(item, ch, seed, grid, eager) {            // loops load and play 
   else if (item.video) {
     const v = el('video', { src: item.video, poster: item.video.replace(/\.mp4$/, '.jpg'), muted: true, loop: true, playsInline: true, preload: eager && !still ? 'auto' : 'none' });
     v.setAttribute('muted', ''); onScreen.observe(v);
+    if (item.bg) bright.set(item.video, rgb(item.bg).reduce((a, b) => a + b) / 765 > .78);
     box.append(v);
   } else box.append(glass(ch.c, seed, ...(grid || [3, 5])));
   if (item.pos) box.firstChild.style.objectPosition = item.pos;
@@ -251,7 +252,7 @@ function fillLeft(ch) {
 function tileFor(ch, i, item, k) {
   const hero = k === 0, b = el('button', { type: 'button', className: `tile ${hero ? 'hero in' : item.size === 'full' ? 'full' : item.size === 'third' ? 'third' : ''} ${isMedia(item) ? 'photo' : ''}` });
   const grow = el('span', { className: 'grow' }, media(item, ch, seedOf(i, k), hero ? null : item.size === 'full' ? [5, 3] : [3, 4]));
-  if (item.play && !item.title) grow.append(el('span', { className: 'play mono' }, item.label || 'Play film'));
+  if (item.play && !item.title && !hero) grow.append(el('span', { className: 'play mono' }, item.label || 'Play film'));
   if (item.title) grow.append(el('span', { className: 'cap' }, words(el('span', { className: 'mono' + (item.play ? ' film' : '') }), item.kicker || ''), words(el('b'), item.title, 1)));
   b.append(grow); b.style.setProperty('--on', ch.on);
   if (item.ratio && !hero) b.style.aspectRatio = item.ratio;
@@ -279,7 +280,11 @@ function fillRight(ch, i) {
   next.setAttribute('aria-label', 'Next: ' + nx.name); next.dataset.tag = 'Open';
   next.onclick = e => { e.preventDefault(); flyTo(card, nx, j); };
   const grid = el('div', { className: 'tiles' }, ...tiles.map(t => t.node), next);
-  detail.replaceChildren(grid); $('chip').replaceChildren(...(ch.behance ? [behance(ch, 'mono')] : [])); scroller().scrollTop = 0; detail.scrollTop = 0;
+  const acts = el('div', { className: 'acts' + (ch.hero.buttons === 'top' ? ' up' : '') });         // on the cover: play the film, open the project on Behance
+  if (ch.hero.play) acts.append(el('span', { className: 'play mono' }, ch.hero.label || 'Play film'));
+  if (ch.behance) { const a = behance(ch, 'play link mono'); a.dataset.tag = 'See it on Behance'; acts.append(a); }
+  tiles[0].node.after(acts);
+  detail.replaceChildren(grid); scroller().scrollTop = 0; detail.scrollTop = 0;
 }
 
 let flying = false;
@@ -376,8 +381,8 @@ function tone() {
       const b = p.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
       return tiles.find(t => { const r = t.node.firstChild.getBoundingClientRect(); return x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5; });
     });
-    scrim = under.some(t => t && isMedia(t.item) && !bright.get(t.item.image));
-    parts.forEach((p, k) => { const t = under[k]; p.style.color = !t ? ink : !scrim && bright.get(t.item.image) ? '#1a0902' : t.ch.on; });
+    scrim = under.some(t => t && isMedia(t.item) && !bright.get(t.item.image || t.item.video));
+    parts.forEach((p, k) => { const t = under[k]; p.style.color = !t ? ink : !scrim && bright.get(t.item.image || t.item.video) ? '#1a0902' : t.ch.on; });
   } else parts.forEach(p => { p.style.color = ink; });
   header.classList.toggle('scrim', !!scrim);
 }
