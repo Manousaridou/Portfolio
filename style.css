@@ -1,9 +1,9 @@
 /* ---------- Tokens ---------- */
 :root {
-  color-scheme: dark;
-  --ground: #201f1e;      /* frame around the panels */
-  --paper: #070707;       /* panels */
-  --ink: #fef3ee;
+  color-scheme: light;
+  --ground: #e6e1df;      /* frame around the panels */
+  --paper: #fff9f7;       /* panels */
+  --ink: #1a0902;
   --accent: #ff5610;
   --night: #070707;       /* viewer */
   --dim: color-mix(in srgb, var(--ink) 60%, transparent);
@@ -18,7 +18,7 @@
   --inout: cubic-bezier(.65, 0, .35, 1);
   --swing: cubic-bezier(.76, 0, .24, 1);
 }
-:root.inv { color-scheme: light; --ground: #e6e1df; --paper: #fff9f7; --ink: #1a0902; }
+:root.inv { color-scheme: dark; --ground: #201f1e; --paper: #070707; --ink: #fef3ee; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -105,6 +105,8 @@ main { position: absolute; inset: 0; }
 .info { position: absolute; inset: 0; z-index: 20; color: var(--on); transition: opacity .35s ease .15s; pointer-events: none; }
 html:not([data-view=home]) .info { opacity: 0; transition: opacity .2s; }
 html:not([data-view=home]) .info a { visibility: hidden; }
+.info.ink { z-index: 0; color: var(--ink); }
+.info.ink .col > * { pointer-events: none; }
 .idx, .yr { position: absolute; top: 50%; translate: 0 -50%; }
 .idx { left: calc(var(--in) + 12px); }
 .yr { right: calc(var(--in) + 12px); }
@@ -221,7 +223,7 @@ dialog.in .bar { opacity: 1; }
 #tag.on { opacity: 1; scale: 1; }
 .grain { position: fixed; z-index: 25; inset: -80px; pointer-events: none; opacity: .055; animation: grain .9s steps(1) infinite; }
 @keyframes grain { 0% { translate: 0 0; } 20% { translate: -31px 22px; } 40% { translate: 17px -40px; } 60% { translate: 44px 13px; } 80% { translate: -23px -19px; } }
-.curtain { position: fixed; z-index: 40; inset: 0 0 50%; background: #000; transition: transform 1.5s var(--swing); }
+.curtain { position: fixed; z-index: 40; inset: 0 0 50%; background: var(--paper); transition: transform 1.5s var(--swing); }
 .curtain.low { inset: 50% 0 0; }
 .curtain.open { transform: translateY(-101%); }
 .curtain.low.open { transform: translateY(101%); }

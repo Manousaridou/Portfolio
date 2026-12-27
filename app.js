@@ -150,6 +150,9 @@ const names = CHAPTERS.map((ch, i) => {
   $('names').append(a); return a;
 });
 const ticks = Array.from({ length: 13 }, () => { const t = el('i'); $('ticks').append(t); return t; });
+/* The same names and ticks in the page's ink, under the slides: they show where a moving slide leaves bare paper. */
+const info = stage.querySelector('.info'), namesInk = names.map(n => el('span', {}, n.textContent)), ticksInk = ticks.map(() => el('i'));
+stage.prepend(el('div', { className: 'info ink', ariaHidden: 'true' }, el('div', { className: 'ticks' }, ...ticksInk), el('div', { className: 'col names' }, ...namesInk)));
 
 function goTo(i) { slider.to += wrap(i - slider.to); slider.last = 0; if (still) { slider.p = slider.to; slider.open = 1; } }
 function push(amount) {                                  // wheel, drag and arrow keys end up here
@@ -175,31 +178,35 @@ function layoutStage(now, dt) {
 
   const W = stage.clientWidth, H = stage.clientHeight; if (!W) return;
   const inset = phone.matches ? 20 : 32, fw = W - 2 * inset, fh = H * .76, tw = W * .28, th = tw * .78, gap = 40, step = fh / 2 + gap + th / 2;
+  S.rects = [];
   slides.forEach((s, i) => {
     const d = wrap(i - S.p), far = Math.abs(d), a = Math.min(1, far), sg = Math.sign(d), o = S.open * (1 - a);
     s.hidden = far > 1.7; if (s.hidden) return;
     const w = lerp(lerp(fw, tw, a), W, o), h = lerp(lerp(fh, th, a), H, o);
     const y = sg * (a * step + Math.max(0, far - 1) * (th + gap) + S.open * a * (H - fh) / 2);
     const k = Math.max(w / W, h / H), ix = (W - w / k) / 2, iy = (H - h / k) / 2;
+    S.rects.push([(W - w) / 2, (H - h) / 2 + y, w, h]);
     s.style.zIndex = 10 - Math.round(far * 4);
     s.style.transform = `translate3d(0,${y.toFixed(2)}px,0) scale(${k.toFixed(4)})`;
     s.style.clipPath = `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px round ${(6 * (1 - o) / k).toFixed(1)}px)`;
   });
 
   const row = parseFloat(getComputedStyle($('names')).fontSize) * 1.75;
-  names.forEach((n, i) => {
+  const moving = S.open < 1; info.style.clipPath = moving ? `path('${S.rects.map(r => { const [x, y, w, h] = r.map(v => v.toFixed(1)); return `M${x} ${y}h${w}v${h}h-${w}z`; }).join('')}')` : '';
+  if (view === 'home' && (moving || S.moved)) tone(); S.moved = moving;
+  [names, namesInk].forEach(list => list.forEach((n, i) => {
     const d = wrap(i - S.p), far = Math.abs(d);
     n.style.visibility = view === 'home' && far < 1.4 ? 'visible' : 'hidden';
     n.style.opacity = far < .5 ? 1 : clamp(1.75 - far * .95, 0, 1);
     n.style.transform = `translateY(${(d * row).toFixed(2)}px) scale(${lerp(1, .78, Math.min(1, far)).toFixed(3)})`;
-  });
+  }));
   $('idx').style.opacity = $('yr').style.opacity = $('be').style.opacity = clamp(S.open * 1.5 - .5, 0, 1).toFixed(3);
   const f = S.p * 4 - Math.floor(S.p * 4);
-  ticks.forEach((t, j) => {
+  [ticks, ticksInk].forEach(list => list.forEach((t, j) => {
     const q = j - 6 - f, near = Math.max(0, 1 - Math.abs(q));
     t.style.transform = `translateY(${(q * row / 4).toFixed(2)}px) scaleX(${lerp(.42, 1, near).toFixed(3)})`;
     t.style.opacity = clamp(1.15 - Math.abs(q) * .16, 0, 1);
-  });
+  }));
 
   const i = mod(S.p);
   if (i !== shown) {
@@ -374,8 +381,11 @@ function tone() {
   const parts = [header.querySelector('nav'), $('mail')]; let scrim = false;
   const ink = 'var(--ink)';
   if (view === 'home' || (view === 'project' && detail.classList.contains('wait'))) {
-    const ch = CHAPTERS[mod(slider.p)], m = isMedia(ch.hero); scrim = m;
-    parts.forEach(p => { p.style.color = ch.on; });
+    const ch = CHAPTERS[mod(slider.p)], m = isMedia(ch.hero); scrim = m && slider.open > .6;
+    if (view === 'home' && slider.open < 1 && slider.rects) {  // on the move: light over a slide, ink over bare paper
+      const o = stage.getBoundingClientRect();
+      parts.forEach(p => { const b = p.getBoundingClientRect(), x = b.left + b.width / 2 - o.left, y = b.top + b.height / 2 - o.top; p.style.color = slider.rects.some(r => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]) ? ch.on : ink; });
+    } else parts.forEach(p => { p.style.color = ch.on; });
   } else if (view === 'project') {
     const under = parts.map(p => {
       const b = p.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
@@ -512,7 +522,7 @@ function frameTasks() { return frameTasks.list ??= []; }
   const g = el('div', { className: 'grain' }); g.style.background = `url(${c.toDataURL()})`; g.setAttribute('aria-hidden', 'true'); document.body.append(g);
 }
 
-/* ---------- Intro: black, then the curtain opens up and down ---------- */
+/* ---------- Intro: a plain curtain that opens up and down ---------- */
 function intro() {
   const halves = ['curtain', 'curtain low'].map(className => el('div', { className })); document.body.append(...halves);
   setTimeout(() => {
