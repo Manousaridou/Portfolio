@@ -216,18 +216,13 @@ const openChapter = i => { note(i, .12); location.hash = slug(CHAPTERS[i]); };
 
 /* ---------- The glass cube: one face per section, turns with the slider (built in cube.js) ---------- */
 const gem = { cube: null, hover: -1, front: -1, drag: null, vx: 0, vy: 0, snap: false, grow: still ? 1 : 0, on: still, fly: null, paper: '', failed: false };
-import('./cube.js').then(m => { gem.cube = m.createCube($('gem'), CHAPTERS.map(c => c.face)); }).catch(e => { gem.failed = true; console.warn('Glass cube is unavailable:', e); });
+import('./cube.js' + new URL(document.currentScript.src).search).then(m => { gem.cube = m.createCube($('gem'), CHAPTERS.map(c => c.face)); }).catch(e => { gem.failed = true; photo.src = 'media/cube.png'; console.warn('Glass cube is unavailable:', e); });
 
-function flower(x, cx, cy, R) {                          // flat flower, the stand-in when there is no WebGL
-  ['#39a6dd', '#2c9a45', '#9ac43a', '#f3a51c', '#f2a195', '#27b3a0'].forEach((c, i) => {
-    const a = (i / 6 - .25) * Math.PI * 2; x.fillStyle = c; x.beginPath(); x.arc(cx + Math.cos(a) * R * .62, cy + Math.sin(a) * R * .62, R * .33, 0, 7); x.fill();
-  });
-  x.fillStyle = '#e8432e'; x.beginPath(); x.arc(cx, cy, R * .24, 0, 7); x.fill();
-}
+const photo = el('img', { alt: '' }); // a picture of the cube, the stand-in when there is no WebGL
 const pixel = el('canvas', { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
 function layoutGem(t, dt) {
   const cv = $('gem'), C = gem.cube, home = view !== 'about';
-  if (!C) { if (gem.failed) { const f = fit(cv); if (f) { f.x.clearRect(0, 0, f.w, f.h); flower(f.x, f.w / 2, f.h / 2, Math.min(f.w, f.h) * .34); } } return; }
+  if (!C) { if (gem.failed) { const f = fit(cv); if (f) { f.x.clearRect(0, 0, f.w, f.h); if (photo.complete && photo.naturalWidth) { const S = Math.min(f.w, f.h); f.x.drawImage(photo, (f.w - S) / 2, (f.h - S) / 2, S, S); } } } return; }
   let w = cv.clientWidth, h = cv.clientHeight, screen = null; if (!w || !h) return;
   const fly = gem.fly;
   if (fly !== null) {                                    // intro: from the middle of the window to the cube's own place
