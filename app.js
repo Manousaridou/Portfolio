@@ -283,13 +283,13 @@ function fillRight(ch, i) {
 }
 
 let flying = false;
-function flyTo(card, ch, j) {                            // the "next" card grows into the next cover
+function flyTo(card, ch, j, dir = 1) {                   // the "next" card grows into the next cover; without a card the cover slides in from above or below
   if (flying) return;
   const go = () => { location.hash = slug(ch); };
   if (still || phone.matches) return go();
   flying = true; glide = null;
-  const a = card.getBoundingClientRect(), b = document.querySelector('.right').getBoundingClientRect();
-  const f = el('div', { className: 'flight' }, media(ch.hero, ch, seedOf(j, 0), null, true)), old = card.querySelector('video'), vid = f.querySelector('video');
+  const b = document.querySelector('.right').getBoundingClientRect(), a = card ? card.getBoundingClientRect() : { left: b.left, top: dir < 0 ? -b.height : innerHeight, width: b.width, height: b.height };
+  const f = el('div', { className: 'flight' }, media(ch.hero, ch, seedOf(j, 0), null, true)), old = card?.querySelector('video'), vid = f.querySelector('video');
   if (old && vid) vid.currentTime = old.currentTime;
   const put = r => Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   put(a); document.body.append(f); void f.offsetWidth; put(b); $('project').classList.add('out');
@@ -299,6 +299,12 @@ function flyTo(card, ch, j) {                            // the "next" card grow
     setTimeout(() => { f.remove(); flying = false; header.style.removeProperty('z-index'); }, 120);
   }, 880);
 }
+
+function flip(dir) {                                     // previous or next project, across sections, round and round
+  if (view !== 'project' || flying || detail.classList.contains('wait')) return;
+  const j = mod(slider.to + dir); flyTo(null, CHAPTERS[j], j, dir);
+}
+$('back').onclick = () => flip(-1); $('forth').onclick = () => flip(1);
 
 /* ---------- About ---------- */
 function fillAbout() {
@@ -340,6 +346,7 @@ function route() {
     document.title = `${ch.name} – ${SITE.name}`;
     detail.hidden = false; detail.classList.toggle('wait', fromHome);
     fillLeft(ch); fillRight(ch, i);
+    [['back', -1, 'Previous'], ['forth', 1, 'Next']].forEach(([id, d, word]) => { const t = `${word}: ${CHAPTERS[mod(i + d)].name}`; $(id).setAttribute('aria-label', t); $(id).dataset.tag = t; });
     const done = () => {
       const a = slides[i].querySelector('video'), b = detail.querySelector('.hero video');
       if (a && b) b.currentTime = a.currentTime;
@@ -379,13 +386,35 @@ function tone() {
 let glide = null, goal = 0;
 function scroller() { return phone.matches ? $('panels') : view === 'about' ? about : detail; }
 addEventListener('resize', tone);
+/* A project that is already at its edge: one more scroll up opens the previous project, one more down the next.
+   Only a new gesture counts, so the tail of a long scroll never turns the page by itself. */
+const edge = { last: 0, dir: 0, sum: 0 };
+const edgeAt = () => { const s = scroller(); return [s.scrollTop <= 1 ? -1 : 0, s.scrollTop >= s.scrollHeight - s.clientHeight - 2 ? 1 : 0]; };
+function pastEdge(dy, now) {
+  const pause = now - edge.last, dir = Math.sign(dy); edge.last = now;
+  if (pause > 700 || dir !== edge.dir) edge.sum = 0;
+  if (pause > 140 || (dir && dir !== edge.dir)) edge.on = glide === null && edgeAt().includes(dir);
+  edge.dir = dir; if (!edge.on || flying) { edge.sum = 0; return false; }
+  edge.sum += Math.abs(dy); if (edge.sum < 150) return false;
+  edge.sum = 0; edge.on = false; return true;
+}
+let pull = null;                                         // the same with a finger on a phone
+$('panels').addEventListener('touchstart', e => { pull = view === 'project' && e.touches.length === 1 ? { y: e.touches[0].clientY, at: edgeAt() } : null; }, { passive: true });
+$('panels').addEventListener('touchend', e => {
+  if (!pull) return; const d = pull.y - e.changedTouches[0].clientY, dir = Math.sign(d);
+  if (Math.abs(d) > 110 && pull.at.includes(dir) && edgeAt().includes(dir)) flip(dir); pull = null;
+}, { passive: true });
+$('panels').addEventListener('touchcancel', () => { pull = null; });
+
 $('panels').addEventListener('wheel', e => {
   if (e.ctrlKey || e.metaKey) return;
   const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
   if (view === 'home') { e.preventDefault(); push(clamp(dy, -90, 90) * .002); return; }
+  const past = view === 'project' && pastEdge(dy, performance.now());
   if (flying || detail.classList.contains('wait')) { e.preventDefault(); return; }
   const side = e.target.closest?.('.project');
   if (phone.matches || (side && side.scrollHeight > side.clientHeight + 2)) return;
+  if (past) { e.preventDefault(); return flip(Math.sign(dy)); }
   const s = scroller(); e.preventDefault();
   if (still) { s.scrollTop += dy; return; }
   if (glide === null) { glide = goal = s.scrollTop; }
@@ -405,6 +434,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (viewer.open) { if (e.target.tagName === 'VIDEO') return; if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); return; }
   if (e.key === 'Escape' && view === 'project') return $('close').click();
+  if (view === 'project' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return flip(e.key === 'ArrowLeft' ? -1 : 1); }
   if (view === 'home') { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); goTo(mod(slider.to + s)); } }
   else if (!phone.matches && !e.target.closest?.('.scroll')) {
     const s = scroller(), by = { ArrowDown: 90, ArrowUp: -90, PageDown: s.clientHeight * .9, PageUp: -s.clientHeight * .9 }[e.key];

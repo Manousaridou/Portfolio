@@ -162,6 +162,13 @@ html:not([data-view=home]) .info a { visibility: hidden; }
 [data-view=project] .close { transform: none; visibility: visible; transition-delay: .35s, 0s, 0s; }
 .close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; transition: transform .5s var(--out); }
 .close:hover svg { transform: rotate(90deg); }
+.pager { position: absolute; z-index: 6; right: calc(var(--gap) * 2 + 44px); bottom: var(--gap); display: flex; border-radius: var(--r); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--line); transform: scale(0); visibility: hidden; transition: transform .5s var(--out), visibility 0s .5s, background-color .6s; }
+[data-view=project] .pager { transform: none; visibility: visible; transition-delay: .3s, 0s, 0s; }
+.pager button { width: 44px; height: 44px; display: grid; place-items: center; }
+.pager button:focus-visible { outline-offset: -6px; }
+.pager svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; transition: transform .35s var(--out); }
+#back:hover svg { transform: translateY(-3px); }
+#forth:hover svg { transform: translateY(3px); }
 
 /* ---------- About ---------- */
 #bio { padding: var(--top) var(--in) 100px; }
@@ -235,7 +242,7 @@ dialog.in .bar { opacity: 1; }
   .idx { bottom: 14px; left: 20px; }
   .yr { bottom: 14px; right: 20px; }
 
-  html:not([data-view=home]) .panels { display: block; overflow-y: auto; overflow-anchor: none; scrollbar-width: none; }
+  html:not([data-view=home]) .panels { display: block; overflow-y: auto; overflow-anchor: none; overscroll-behavior-y: contain; scrollbar-width: none; }
   html:not([data-view=home]) .right { margin-top: var(--gap); overflow: visible; }
   html:not([data-view=home]) main, .scroll { position: static; overflow: visible; }
   html:not([data-view=home]) .stage { display: none; }
@@ -246,6 +253,7 @@ dialog.in .bar { opacity: 1; }
   .project h1 { font-size: clamp(42px, 13vw, 84px); }
   .tile.hero { height: auto; aspect-ratio: 9 / 10; }
   .close { position: fixed; right: 16px; bottom: 16px; box-shadow: 0 2px 14px rgb(7 7 7 / .22); }
+  .pager { position: fixed; right: 68px; bottom: 16px; box-shadow: 0 2px 14px rgb(7 7 7 / .22); }
   .next { min-height: 0; padding: 72px 0 110px; }
   .next > span { width: 100%; padding: 0 4px; }
   #bio { padding: 44px 20px 64px; }
