@@ -358,14 +358,18 @@ const SECTIONS = [
   },
   {
     name: 'AI',
-    about: 'Experiments with generative tools as part of the craft.',
-    label: 'Lorem ipsum',                      // пока проектов нет
-    meta: { Year: 'Lorem', Client: 'Lorem ipsum' },
-    hero: {},
-    tiles: [
-      { size: 'half', kicker: 'Lorem', title: 'Ipsum dolor' },
-      { size: 'half' },
-      { size: 'full', kicker: 'Sit amet', title: 'Consectetur elit' },
+    projects: [
+      {
+        name: 'Sword',
+        about: 'Four short films made with AI for Sword, an AI health company that is with you at any moment. High-quality medical support, now and in the future, right there on your phone.',
+        meta: { Year: '2026', Client: 'Sword' },
+        hero: { video: 'media/ai/sword/cover.mp4', play: 'media/ai/sword/film-doctor.mp4', label: 'Doctor in the Family', alt: 'Doctor in the Family: a girl, a doctor in green scrubs and a father hugging on a sofa' },
+        tiles: [
+          { size: 'full', video: 'media/ai/sword/big-moment.mp4', play: 'media/ai/sword/film-big-moment.mp4', kicker: 'Play film', title: 'Big Moment Exercise' },
+          { size: 'full', video: 'media/ai/sword/runner.mp4', play: 'media/ai/sword/film-runner.mp4', kicker: 'Play film', title: 'Runner' },
+          { size: 'full', video: 'media/ai/sword/rural.mp4', play: 'media/ai/sword/film-rural.mp4', kicker: 'Play film', title: 'Rural' },
+        ],
+      },
     ],
   },
   {
