@@ -17,6 +17,7 @@
 const SITE = {
   name: 'Olga Manousaridou',
   email: 'krasna.devica.ola@gmail.com',
+  music: 'spotify:track:3rDm5sLuUTThDAHTVCu0sl',   // IAWO, LIOwithILA: играет в плеере Spotify по кнопке Sound
   first: 'Sword',                            // название проекта, который виден сразу после шторок
 };
 

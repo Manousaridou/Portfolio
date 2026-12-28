@@ -112,16 +112,28 @@ function media(item, ch, seed, grid, eager) {            // loops load and play 
 const isMedia = item => !!(item.image || item.video);
 const seedOf = (i, k) => i * 31 + k * 7 + 11;
 
-/* ---------- Sound ---------- */
-let ac = null, soundOn = false;
-function note(i, vol) {
-  if (!soundOn) return;
-  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
-  o.type = 'sine'; o.frequency.value = [220, 261.6, 293.7, 329.6, 392, 440][i % 6];
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.2);
+/* ---------- Sound: the official Spotify player, loaded only when somebody asks for music ---------- */
+const music = { open: false, playing: false, held: false, api: null };
+function loadMusic() {
+  if (music.asked) return; music.asked = true;
+  const [, , id] = SITE.music.split(':');
+  $('player').replaceChildren(el('a', { href: 'https://open.spotify.com/track/' + id, target: '_blank', rel: 'noopener', className: 'mono', textContent: 'Open the music on Spotify' }), el('div'));
+  window.onSpotifyIframeApiReady = api => api.createController($('player').lastChild, { uri: SITE.music, width: '100%', height: 80 }, c => {
+    music.api = c; $('player').classList.add('ready');
+    c.addListener('ready', () => { if (music.open && !viewer.open) c.play(); });
+    c.addListener('playback_update', e => { music.playing = !e.data.isPaused; $('sound').classList.toggle('playing', music.playing); });
+  });
+  document.head.append(el('script', { src: 'https://open.spotify.com/embed/iframe-api/v1', async: true, onerror: () => { music.asked = false; } }));
 }
-$('sound').onclick = () => { soundOn = !soundOn; ac ??= new AudioContext(); ac.resume(); $('sound').setAttribute('aria-pressed', soundOn); note(3, .1); };
+$('sound').onclick = () => {
+  music.open = !music.open; root.classList.toggle('music', music.open); $('player').inert = !music.open;
+  $('sound').setAttribute('aria-pressed', music.open);
+  if (!music.open) music.api?.pause(); else if (music.api) music.api.resume(); else loadMusic();
+};
+function holdMusic(film) {                               // a film with sound is on: the music waits
+  if (film && music.playing) { music.held = true; music.api.pause(); }
+  if (!film && music.held) { music.held = false; if (music.open) music.api.resume(); }
+}
 $('invert').onclick = () => $('invert').setAttribute('aria-pressed', root.classList.toggle('inv'));
 
 /* ---------- Fixed text ---------- */
@@ -158,7 +170,7 @@ function squareFor(ch, i, n) {
     a.onpointerenter = play; a.onpointerleave = leave;
     a.onfocus = () => { if (a.matches(':focus-visible')) play(); }; a.onblur = leave;
   }
-  a.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); note(i, .12); flyTo(sq, ch, i); };
+  a.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); flyTo(sq, ch, i); };
   return a;
 }
 function fillShelf(calm) {
@@ -313,7 +325,7 @@ function route() {
     if (view === 'about') { showAbout(); if (was) about.querySelector('h1').focus({ preventScroll: true }); }
     else {
       const back = was === 'project', same = shelf.dataset.sec === String(sec);
-      if (was !== 'home' || old !== sec) { fillShelf(back); if (was === 'home') note(sec, .06); }
+      if (was !== 'home' || old !== sec) fillShelf(back);
       scroller().scrollTop = back && same ? shelfTop : 0; shelf.dataset.sec = sec;
       const box = back && CHAPTERS[cur].sec === sec ? boxOf(cur) : null;
       if (box) { box.scrollIntoView({ block: 'nearest' }); box.focus({ preventScroll: true }); }
@@ -400,7 +412,7 @@ function target(k) {
   return { left: (innerWidth - w) / 2, top: (innerHeight - 70 - h) / 2, width: w, height: h };
 }
 function fillFrame(k) {
-  const t = tiles[k]; at = k;
+  const t = tiles[k]; at = k; holdMusic(!!t.item.play);
   frame.querySelector('video')?.pause(); frame.style.setProperty('--c', t.ch.c);
   if (t.item.play) {                                     // a film with sound instead of the short loop
     const f = el('video', { src: t.item.play, poster: t.item.video?.replace(/\.mp4$/, '.jpg') || t.item.image || '', controls: true, playsInline: true, preload: 'auto' });
@@ -412,19 +424,19 @@ function fillFrame(k) {
   $('count').textContent = `${k + 1}/${tiles.length}`;
 }
 function openViewer(k) {
-  note(k, .1); clearTimeout(shutting); viewer.showModal(); frame.classList.add('first'); frame.style.opacity = 1;
+  clearTimeout(shutting); viewer.showModal(); frame.classList.add('first'); frame.style.opacity = 1;
   fillFrame(k); place(tiles[k].node.getBoundingClientRect());
   void frame.offsetWidth; viewer.classList.add('in'); place(target(k));
 }
 function turn(s) {
-  const k = (at + s + tiles.length) % tiles.length; note(k, .06);
+  const k = (at + s + tiles.length) % tiles.length;
   frame.classList.remove('first'); fillFrame(k); place(target(k));
   tiles[k].node.classList.add('in'); tiles[k].node.scrollIntoView({ block: 'center' }); glide = null;
 }
 let shutting = 0;
 function closeViewer(now) {
   const end = () => { clearTimeout(shutting); viewer.close(); frame.querySelector('video')?.pause(); frame.replaceChildren(); };
-  viewer.classList.remove('in');
+  viewer.classList.remove('in'); holdMusic(false);
   if (now || still) return end();
   place(tiles[at].node.getBoundingClientRect()); shutting = setTimeout(end, 730);
 }
