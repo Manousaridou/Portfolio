@@ -370,6 +370,20 @@ const SECTIONS = [
           { size: 'full', video: 'media/ai/sword/rural.mp4', play: 'media/ai/sword/film-rural.mp4', kicker: 'Play film', title: 'Rural' },
         ],
       },
+      {
+        name: 'Extension of You',
+        about: 'A short film about the fear of change, and why the fear of AI is the same old fear of the unknown. The future isn’t an enemy, it’s an extension of you. Every shot is made with AI.',
+        meta: { Year: 'Summer 2026' },
+        hero: { video: 'media/ai/extension-of-you/cover.mp4', square: 'media/ai/extension-of-you/square.jpg', at: 2.9, play: 'media/ai/extension-of-you/film.mp4', label: 'Play film', alt: 'Person in a field at sunset holding a round mirror in front of their face' },
+        tiles: [
+          { size: 'full', video: 'media/ai/extension-of-you/train.mp4', alt: 'Girl in headphones by a train window' },
+          { size: 'half', video: 'media/ai/extension-of-you/mirror.mp4', alt: 'Eyes reflected in a small mirror held in two hands' },
+          { size: 'half', video: 'media/ai/extension-of-you/wheel.mp4', alt: 'Red-haired woman in front of a Ferris wheel' },
+          { size: 'full', video: 'media/ai/extension-of-you/classroom.mp4', alt: 'Young woman in a sunlit classroom getting up from her chair' },
+          { size: 'half', video: 'media/ai/extension-of-you/tubes.mp4', alt: 'Man and woman looking at each other through paper tubes' },
+          { size: 'half', video: 'media/ai/extension-of-you/dancer.mp4', alt: 'Dancer in an empty studio' },
+        ],
+      },
     ],
   },
   {
