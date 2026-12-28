@@ -22,7 +22,7 @@ const SITE = {
 /* Разделы: список слева на сайте, в этом же порядке.
    У раздела может быть список projects. Каждый проект — квадратик в сетке раздела и своя страница.
    Проект:
-     year     показывается внизу справа
+     year     показывается слева в проекте
      behance  ссылка на проект, появляется рядом с названием, слева и на обложке
      hero     обложка: image или video (video — это лёгкая копия гифки без звука)
               play — фильм со звуком, открывается по клику на обложку; нет play — откроется сама картинка
@@ -70,7 +70,7 @@ const SECTIONS = [
         about: 'An animated video for WWUB: how to use the site and become a happy owner of discounts in restaurants and cafes.',
         meta: { Year: '2021', Client: 'WWUB', Country: 'England' },
         behance: 'https://www.behance.net/gallery/116247277/Win-What-U-Buy',
-        hero: { video: 'media/motion/wwub/cover.mp4', play: 'media/motion/wwub/film.mp4', label: 'Play film', pos: '34% 50%', alt: 'Character doing the splits with the WWUB logo' },
+        hero: { video: 'media/motion/wwub/cover.mp4', play: 'media/motion/wwub/film.mp4', label: 'Play film', alt: 'Character doing the splits with the WWUB logo' },
         tiles: [
           { size: 'full', video: 'media/motion/wwub/17.mp4', alt: 'Hand tossing a win or free cube' },
           { size: 'half', video: 'media/motion/wwub/18.mp4', alt: 'Food served on a tray' },

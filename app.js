@@ -139,7 +139,7 @@ function markSection() { sections.forEach((a, k) => view !== 'about' && k === se
 function squareFor(ch, i, n) {
   const { video, ...rest } = ch.hero, loop = video && hovers;   // with a mouse a loop rests on its still picture until it is pointed at
   const sq = el('span', { className: 'sq' }, media(loop ? { ...rest, image: rest.square || video.replace(/\.mp4$/, '.jpg') } : ch.hero, ch, seedOf(i, 0), [3, 3], true));
-  const a = el('a', { className: 'box', href: '#' + slug(ch) }, sq, el('span', { className: 'note' }, el('span', {}, ch.label || ch.name), el('span', { className: 'mono' }, ch.meta.Year || '')));
+  const a = el('a', { className: 'box', href: '#' + slug(ch) }, sq);
   a.setAttribute('aria-label', ch.name); a.style.setProperty('--n', n);
   if (loop && !still) {
     let v = null, off = 0, hot = false; const from = rest.at || 0;
