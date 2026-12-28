@@ -6,18 +6,17 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = matchMedia('(max-width: 900px)');
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-/* One slide per project. A section without projects yet is a slide by itself. */
+/* One square per project. A section without projects yet is a square by itself. */
 const PLAIN = { c: '#201f1e', on: '#fef3ee' };
 const CHAPTERS = SECTIONS.flatMap((s, sec) => (s.projects || [s]).map(p => ({ ...PLAIN, ...p, sec, section: s.name })));
-const firstOf = sec => CHAPTERS.findIndex(c => c.sec === sec);
 const N = CHAPTERS.length;
-const wrap = d => ((d % N) + N * 1.5) % N - N / 2;       // shortest way round the loop
 const mod = i => ((Math.round(i) % N) + N) % N;
 const pad2 = n => String(n).padStart(2, '0');
-const slug = ch => 'work/' + ch.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const dash = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const slug = ch => 'work/' + dash(ch.name);
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-let view = null;
+let view = null, sec = 0, cur = 0;                       // page, open section, last open project
 
 /* ---------- Text helpers ---------- */
 function words(node, text, start = 0) {                  // each word slides up from behind a mask
@@ -129,114 +128,42 @@ $('name').textContent = SITE.name;
 document.querySelectorAll('[data-roll]').forEach(a => roll(a, a.textContent));
 roll($('mail'), SITE.email).append(arrow()); $('mail').href = 'mailto:' + SITE.email;
 
-/* ---------- Home: slider ---------- */
-const stage = $('stage'), slider = { p: 0, to: 0, open: 1, last: 0, dir: 0, busy: false };
-const slides = CHAPTERS.map((ch, i) => {
-  const s = el('div', { className: 'slide' }, media(ch.hero, ch, seedOf(i, 0), null, true));
-  if (isMedia(ch.hero)) { const d = el('span', { className: 'shade' }); if (ch.hero.shade) d.style.background = `rgb(7 7 7 / ${ch.hero.shade})`; s.append(d); }
-  s.style.setProperty('--c', ch.c); $('slides').append(s);
-  return s;
-});
-const sections = SECTIONS.map((s, k) => {                // the list on the left; a click turns the slider to the first project of the section
-  const a = words(el('a', { href: '#work' }), s.name, k * 2);
-  a.onclick = e => { e.preventDefault(); goTo(firstOf(k)); if (view !== 'home') location.hash = 'work'; };
+/* ---------- Home: the sections on the left, all projects of the open section as squares on the right ---------- */
+const shelf = $('shelf'), hovers = matchMedia('(hover: hover)').matches;
+const sections = SECTIONS.map((s, k) => {
+  const a = words(el('a', { href: '#' + dash(s.name) }), s.name, k * 2);
   $('sections').append(a); return a;
 });
-const names = CHAPTERS.map((ch, i) => {
-  const a = el('a', { href: '#' + slug(ch) }, ch.label || ch.name);
-  if (ch.label) a.setAttribute('aria-label', ch.name);
-  a.onclick = e => { if (mod(slider.to) !== i) { e.preventDefault(); goTo(i); } };
-  a.onfocus = () => { if (a.matches(':focus-visible')) goTo(i); };
-  $('names').append(a); return a;
-});
-const ticks = Array.from({ length: 13 }, () => { const t = el('i'); $('ticks').append(t); return t; });
-/* The same names and ticks in the page's ink, under the slides: they show where a moving slide leaves bare paper. */
-const info = stage.querySelector('.info'), namesInk = names.map(n => el('span', {}, n.textContent)), ticksInk = ticks.map(() => el('i'));
-stage.prepend(el('div', { className: 'info ink', ariaHidden: 'true' }, el('div', { className: 'ticks' }, ...ticksInk), el('div', { className: 'col names' }, ...namesInk)));
+function markSection() { sections.forEach((a, k) => view !== 'about' && k === sec ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }
 
-function goTo(i) { slider.to += wrap(i - slider.to); slider.last = 0; if (still) { slider.p = slider.to; slider.open = 1; } }
-function push(amount) {                                  // wheel, drag and arrow keys end up here
-  slider.to = clamp(slider.to + amount, slider.p - 2.5, slider.p + 2.5);
-  slider.dir = Math.sign(amount) || slider.dir; slider.last = performance.now(); slider.busy = true;
-}
-function settle() {
-  const base = Math.floor(slider.to), part = slider.to - base;
-  slider.to = slider.dir > 0 ? base + (part > .14) : base + (part > .86);
-  slider.busy = false;
-}
-
-let shown = -1;
-function layoutStage(now, dt) {
-  const S = slider;
-  if (S.busy && now - S.last > 140 && !drag) settle();
-  if (still) { S.p = S.to; S.open = 1; }
-  S.p += (S.to - S.p) * (1 - Math.exp(-dt * 7));
-  const rest = !S.busy && Math.abs(S.to - S.p) < .03;
-  if (rest && Math.abs(S.to - S.p) < .0005) S.p = S.to;
-  S.open += ((rest ? 1 : 0) - S.open) * (1 - Math.exp(-dt * (rest ? 5 : 10)));
-  if (rest && S.open > .999) S.open = 1;
-
-  const W = stage.clientWidth, H = stage.clientHeight; if (!W) return;
-  const inset = phone.matches ? 20 : 32, fw = W - 2 * inset, fh = H * .76, tw = W * .28, th = tw * .78, gap = 40, step = fh / 2 + gap + th / 2;
-  S.rects = [];
-  slides.forEach((s, i) => {
-    const d = wrap(i - S.p), far = Math.abs(d), a = Math.min(1, far), sg = Math.sign(d), o = S.open * (1 - a);
-    s.hidden = far > 1.7; if (s.hidden) return;
-    const w = lerp(lerp(fw, tw, a), W, o), h = lerp(lerp(fh, th, a), H, o);
-    const y = sg * (a * step + Math.max(0, far - 1) * (th + gap) + S.open * a * (H - fh) / 2);
-    const k = Math.max(w / W, h / H), ix = (W - w / k) / 2, iy = (H - h / k) / 2;
-    S.rects.push([(W - w) / 2, (H - h) / 2 + y, w, h]);
-    s.style.zIndex = 10 - Math.round(far * 4);
-    s.style.transform = `translate3d(0,${y.toFixed(2)}px,0) scale(${k.toFixed(4)})`;
-    s.style.clipPath = `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px round ${(6 * (1 - o) / k).toFixed(1)}px)`;
-  });
-
-  const row = parseFloat(getComputedStyle($('names')).fontSize) * 1.75;
-  const moving = S.open < 1; info.style.clipPath = moving ? `path('${S.rects.map(r => { const [x, y, w, h] = r.map(v => v.toFixed(1)); return `M${x} ${y}h${w}v${h}h-${w}z`; }).join('')}')` : '';
-  if (view === 'home' && (moving || S.moved)) tone(); S.moved = moving;
-  [names, namesInk].forEach(list => list.forEach((n, i) => {
-    const d = wrap(i - S.p), far = Math.abs(d);
-    n.style.visibility = view === 'home' && far < 1.4 ? 'visible' : 'hidden';
-    n.style.opacity = far < .5 ? 1 : clamp(1.75 - far * .95, 0, 1);
-    n.style.transform = `translateY(${(d * row).toFixed(2)}px) scale(${lerp(1, .78, Math.min(1, far)).toFixed(3)})`;
-  }));
-  $('idx').style.opacity = $('yr').style.opacity = $('be').style.opacity = clamp(S.open * 1.5 - .5, 0, 1).toFixed(3);
-  const f = S.p * 4 - Math.floor(S.p * 4);
-  [ticks, ticksInk].forEach(list => list.forEach((t, j) => {
-    const q = j - 6 - f, near = Math.max(0, 1 - Math.abs(q));
-    t.style.transform = `translateY(${(q * row / 4).toFixed(2)}px) scaleX(${lerp(.42, 1, near).toFixed(3)})`;
-    t.style.opacity = clamp(1.15 - Math.abs(q) * .16, 0, 1);
-  }));
-
-  const i = mod(S.p);
-  if (i !== shown) {
-    shown = i; const ch = CHAPTERS[i];
-    stage.style.setProperty('--on', ch.on);
-    $('idx').textContent = pad2(i + 1); $('yr').textContent = ch.meta.Year || '';
-    $('be').hidden = !ch.behance; if (ch.behance) { $('be').href = ch.behance; $('be').setAttribute('aria-label', ch.name + ' on Behance'); }
-    names.forEach((n, k) => k === i ? n.setAttribute('aria-current', 'true') : n.removeAttribute('aria-current'));
-    markSection(); if (view === 'home') { tone(); note(i, .06); }
+function squareFor(ch, i, n) {
+  const { video, ...rest } = ch.hero, loop = video && hovers;   // with a mouse a loop rests on its still picture until it is pointed at
+  const sq = el('span', { className: 'sq' }, media(loop ? { ...rest, image: rest.square || video.replace(/\.mp4$/, '.jpg') } : ch.hero, ch, seedOf(i, 0), [3, 3], true));
+  const a = el('a', { className: 'box', href: '#' + slug(ch) }, sq, el('span', { className: 'note' }, el('span', {}, ch.label || ch.name), el('span', { className: 'mono' }, ch.meta.Year || '')));
+  a.setAttribute('aria-label', ch.name); a.style.setProperty('--n', n);
+  if (loop && !still) {
+    let v = null, off = 0, hot = false; const from = rest.at || 0;
+    const play = () => {
+      clearTimeout(off); hot = true;
+      if (!v) {
+        v = el('video', { src: video, muted: true, loop: true, playsInline: true }); v.setAttribute('muted', ''); v.currentTime = from;
+        if (rest.pos) v.style.objectPosition = rest.pos; if (rest.bg) v.style.objectFit = 'contain';
+        v.addEventListener('playing', () => { if (hot) v.classList.add('on'); }); sq.firstChild.append(v);
+      }
+      if (!v.paused) v.classList.add('on'); v.play().catch(() => {});
+    };
+    const leave = () => { hot = false; if (!v) return; v.classList.remove('on'); off = setTimeout(() => { v.pause(); v.currentTime = from; }, 350); };
+    a.onpointerenter = play; a.onpointerleave = leave;
+    a.onfocus = () => { if (a.matches(':focus-visible')) play(); }; a.onblur = leave;
   }
+  a.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); note(i, .12); flyTo(sq, ch, i); };
+  return a;
 }
-
-function markSection() { sections.forEach((a, k) => view !== 'about' && k === CHAPTERS[mod(slider.p)].sec ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }
-
-$('be').append('Behance', arrow()); $('be').dataset.tag = 'See it on Behance';
-let drag = null;
-stage.onpointerdown = e => { if (view === 'home' && e.button === 0) drag = { y: e.clientY, x: e.clientX, moved: 0, link: e.target.closest('a') }; };
-addEventListener('pointermove', e => {
-  if (!drag) return;
-  const dy = e.clientY - drag.y; drag.y = e.clientY; drag.moved += Math.abs(dy);
-  if (drag.moved > 6) push(-dy / (stage.clientHeight * .42));
-});
-addEventListener('pointerup', () => {
-  if (!drag) return;
-  const { moved, link } = drag; drag = null;
-  if (moved > 6) { slider.last = 0; return; }
-  if (!link && stage.matches(':hover, :active')) openChapter(mod(slider.to));
-});
-addEventListener('pointercancel', () => { drag = null; slider.last = 0; });
-const openChapter = i => { note(i, .12); location.hash = slug(CHAPTERS[i]); };
+function fillShelf(calm) {
+  const list = CHAPTERS.map((ch, i) => [ch, i]).filter(([ch]) => ch.sec === sec);
+  shelf.replaceChildren(el('div', { className: 'boxes' + (calm ? ' calm' : '') }, ...list.map(([ch, i], n) => squareFor(ch, i, n))));
+}
+const boxOf = i => shelf.querySelector(`a[href="#${slug(CHAPTERS[i])}"]`);
 
 /* ---------- Project ---------- */
 const detail = $('detail'), about = $('bio');
@@ -257,7 +184,7 @@ function fillLeft(ch) {
   void box.offsetWidth; box.classList.add('in');
 }
 function tileFor(ch, i, item, k) {
-  const hero = k === 0, b = el('button', { type: 'button', className: `tile ${hero ? 'hero in' : item.size === 'full' ? 'full' : item.size === 'third' ? 'third' : ''} ${isMedia(item) ? 'photo' : ''}` });
+  const hero = k === 0, b = el('button', { type: 'button', className: `tile ${hero ? 'hero in' : item.size === 'full' ? 'full' : ''} ${isMedia(item) ? 'photo' : ''}` });
   const grow = el('span', { className: 'grow' }, media(item, ch, seedOf(i, k), hero ? null : item.size === 'full' ? [5, 3] : [3, 4]));
   if (item.play && !item.title && !hero) grow.append(el('span', { className: 'play mono' }, item.label || 'Play film'));
   if (item.title) grow.append(el('span', { className: 'cap' }, words(el('span', { className: 'mono' + (item.play ? ' film' : '') }), item.kicker || ''), words(el('b'), item.title, 1)));
@@ -270,11 +197,8 @@ function tileFor(ch, i, item, k) {
 }
 function fillRight(ch, i) {
   const list = [ch.hero, ...ch.tiles.map(t => ({ ...t }))];
-  for (let k = 1; k < list.length;) {                    // no empty places: an incomplete row takes the whole width
-    const size = list[k].size, need = { half: 2, third: 3 }[size] || 1; let n = 1;
-    while (n < need && list[k + n]?.size === size) n++;
-    if (n < need) for (let m = 0; m < n; m++) list[k + m].size = n === 2 ? 'half' : 'full';
-    k += n;
+  for (let k = 1; k < list.length;) {                    // two in a row at most; one that is left alone takes the whole width
+    if (list[k].size !== 'full' && list[k + 1] && list[k + 1].size !== 'full') k += 2; else list[k++].size = 'full';
   }
   tiles = list.map((item, k) => ({ item, ch, seed: seedOf(i, k), grid: k === 0 ? null : item.size === 'full' ? [5, 3] : [3, 4], node: tileFor(ch, i, item, k) }));
   const j = (i + 1) % N, nx = CHAPTERS[j];
@@ -308,13 +232,32 @@ function flyTo(card, ch, j, dir = 1) {                   // the "next" card grow
   header.style.setProperty('z-index', 1);
   setTimeout(() => {
     go();
-    setTimeout(() => { f.remove(); flying = false; header.style.removeProperty('z-index'); }, 120);
+    setTimeout(() => { const h = detail.querySelector('.hero video'); if (h && vid) h.currentTime = vid.currentTime; f.remove(); flying = false; header.style.removeProperty('z-index'); }, 120);
   }, 880);
 }
 
 function flip(dir) {                                     // previous or next project, across sections, round and round
-  if (view !== 'project' || flying || detail.classList.contains('wait')) return;
-  const j = mod(slider.to + dir); flyTo(null, CHAPTERS[j], j, dir);
+  if (view !== 'project' || flying) return;
+  const j = mod(cur + dir); flyTo(null, CHAPTERS[j], j, dir);
+}
+let landing = null;
+function closeProject() {                                // back to the squares; the cover shrinks into its own square
+  if (view !== 'project' || flying) return;
+  const ch = CHAPTERS[cur];
+  if (!still && !phone.matches && detail.scrollTop < detail.clientHeight * .5) {
+    const r = tiles[0].node.getBoundingClientRect(), old = detail.querySelector('.hero video');
+    landing = el('div', { className: 'flight' }, media(ch.hero, ch, seedOf(cur, 0), null, true));
+    const v = landing.querySelector('video'); if (old && v) v.currentTime = old.currentTime;
+    Object.assign(landing.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    document.body.append(landing); flying = true;
+  }
+  location.hash = dash(SECTIONS[ch.sec].name);
+}
+function land(box) {
+  const f = landing, r = box?.firstChild.getBoundingClientRect(); landing = null; if (!f) return;
+  void f.offsetWidth;
+  if (r) Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  setTimeout(() => { f.classList.add('gone'); flying = false; setTimeout(() => f.remove(), 260); }, r ? 860 : 0);
 }
 $('back').onclick = () => flip(-1); $('forth').onclick = () => flip(1);
 
@@ -340,38 +283,41 @@ function showAbout() {
 }
 
 /* ---------- Routing ---------- */
-let swap = 0;
+let shelfTop = 0;
 function route() {
-  const h = location.hash, i = CHAPTERS.findIndex(c => h === '#' + slug(c)), was = view;
+  const h = location.hash, i = CHAPTERS.findIndex(c => h === '#' + slug(c)), k = SECTIONS.findIndex(s => h === '#' + dash(s.name)), was = view, old = sec;
+  if (was === 'home') shelfTop = (phone.matches ? $('panels') : shelf).scrollTop;
   view = h === '#about' ? 'about' : i >= 0 ? 'project' : 'home';
-  root.dataset.view = view; clearTimeout(swap); glide = null;
+  if (i >= 0) { cur = i; sec = CHAPTERS[i].sec; } else if (k >= 0) sec = k;
+  root.dataset.view = view; glide = null;
   $('tag').classList.remove('on'); markSection();
   document.querySelectorAll('header nav a').forEach(a => a.hash === (view === 'about' ? '#about' : '#work') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (viewer.open) closeViewer(true);
-  about.hidden = view !== 'about';
-  stage.classList.toggle('off', view === 'about');
+  about.hidden = view !== 'about'; shelf.hidden = view !== 'home';
 
   if (view === 'project') {
-    const ch = CHAPTERS[i], fromHome = was === 'home' && mod(slider.to) === i && !still;
-    if (fromHome) goTo(i); else { slider.p = slider.to = i; slider.open = 1; slider.busy = false; }
+    const ch = CHAPTERS[i];
     root.style.setProperty('--c', ch.c);
     document.title = `${ch.name} – ${SITE.name}`;
-    detail.hidden = false; detail.classList.toggle('wait', fromHome);
-    fillLeft(ch); fillRight(ch, i);
+    detail.hidden = false; fillLeft(ch); fillRight(ch, i);
     [['back', -1, 'Previous'], ['forth', 1, 'Next']].forEach(([id, d, word]) => { const t = `${word}: ${CHAPTERS[mod(i + d)].name}`; $(id).setAttribute('aria-label', t); $(id).dataset.tag = t; });
-    const done = () => {
-      const a = slides[i].querySelector('video'), b = detail.querySelector('.hero video');
-      if (a && b) b.currentTime = a.currentTime;
-      detail.classList.remove('wait'); stage.classList.add('off'); tone();
-    };
-    fromHome ? swap = setTimeout(done, 620) : done();
+    $('close').href = '#' + dash(ch.section); $('close').setAttribute('aria-label', 'All projects: ' + ch.section);
     if (was) $('project').querySelector('h1').focus({ preventScroll: true });
   } else {
     detail.hidden = true; detail.replaceChildren(); tiles = [];
-    document.title = `${view === 'about' ? 'About' : 'Portfolio'} – ${SITE.name}`;
-    if (view === 'about') { showAbout(); if (was) about.querySelector('h1').focus({ preventScroll: true }); }
+    document.title = `${view === 'about' ? 'About' : SECTIONS[sec].name} – ${SITE.name}`;
     $('panels').scrollTop = 0;
+    if (view === 'about') { showAbout(); if (was) about.querySelector('h1').focus({ preventScroll: true }); }
+    else {
+      const back = was === 'project', same = shelf.dataset.sec === String(sec);
+      if (was !== 'home' || old !== sec) { fillShelf(back); if (was === 'home') note(sec, .06); }
+      scroller().scrollTop = back && same ? shelfTop : 0; shelf.dataset.sec = sec;
+      const box = back && CHAPTERS[cur].sec === sec ? boxOf(cur) : null;
+      if (box) { box.scrollIntoView({ block: 'nearest' }); box.focus({ preventScroll: true }); }
+      if (landing) land(box);
+    }
   }
+  if (landing) land(null);
   tone();
 }
 
@@ -380,13 +326,7 @@ const header = document.querySelector('header');
 function tone() {
   const parts = [header.querySelector('nav'), $('mail')]; let scrim = false;
   const ink = 'var(--ink)';
-  if (view === 'home' || (view === 'project' && detail.classList.contains('wait'))) {
-    const ch = CHAPTERS[mod(slider.p)], m = isMedia(ch.hero); scrim = m && slider.open > .6;
-    if (view === 'home' && slider.open < 1 && slider.rects) {  // on the move: light over a slide, ink over bare paper
-      const o = stage.getBoundingClientRect();
-      parts.forEach(p => { const b = p.getBoundingClientRect(), x = b.left + b.width / 2 - o.left, y = b.top + b.height / 2 - o.top; p.style.color = slider.rects.some(r => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]) ? ch.on : ink; });
-    } else parts.forEach(p => { p.style.color = ch.on; });
-  } else if (view === 'project') {
+  if (view === 'project') {
     const under = parts.map(p => {
       const b = p.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
       return tiles.find(t => { const r = t.node.firstChild.getBoundingClientRect(); return x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5; });
@@ -399,7 +339,7 @@ function tone() {
 
 /* ---------- Scrolling ---------- */
 let glide = null, goal = 0;
-function scroller() { return phone.matches ? $('panels') : view === 'about' ? about : detail; }
+function scroller() { return phone.matches ? $('panels') : { home: shelf, about, project: detail }[view]; }
 addEventListener('resize', tone);
 /* A project that is already at its edge: one more scroll up opens the previous project, one more down the next.
    Only a new gesture counts, so the tail of a long scroll never turns the page by itself. */
@@ -424,9 +364,8 @@ $('panels').addEventListener('touchcancel', () => { pull = null; });
 $('panels').addEventListener('wheel', e => {
   if (e.ctrlKey || e.metaKey) return;
   const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
-  if (view === 'home') { e.preventDefault(); push(clamp(dy, -90, 90) * .002); return; }
   const past = view === 'project' && pastEdge(dy, performance.now());
-  if (flying || detail.classList.contains('wait')) { e.preventDefault(); return; }
+  if (flying) { e.preventDefault(); return; }
   const side = e.target.closest?.('.project');
   if (phone.matches || (side && side.scrollHeight > side.clientHeight + 2)) return;
   if (past) { e.preventDefault(); return flip(Math.sign(dy)); }
@@ -435,23 +374,14 @@ $('panels').addEventListener('wheel', e => {
   if (glide === null) { glide = goal = s.scrollTop; }
   goal = clamp(goal + dy, 0, s.scrollHeight - s.clientHeight);
 }, { passive: false });
-function scrollHome(done) {
-  const s = scroller(), from = Math.min(s.scrollTop, s.clientHeight * 2.5), t0 = performance.now(), D = clamp(from * .5, 0, 750);
-  glide = null; if (still || from < 4 || document.hidden) { s.scrollTop = 0; return done(); }
-  (function go(now) {
-    const k = clamp((now - t0) / D, 0, 1), e = k < .5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2;
-    s.scrollTop = from * (1 - e); k < 1 ? requestAnimationFrame(go) : done();
-  })(t0);
-}
-$('close').onclick = e => { e.preventDefault(); if (!flying) scrollHome(() => { location.hash = 'work'; }); };
+$('close').onclick = e => { e.preventDefault(); closeProject(); };
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (viewer.open) { if (e.target.tagName === 'VIDEO') return; if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); return; }
   if (e.key === 'Escape' && view === 'project') return $('close').click();
   if (view === 'project' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return flip(e.key === 'ArrowLeft' ? -1 : 1); }
-  if (view === 'home') { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); goTo(mod(slider.to + s)); } }
-  else if (!phone.matches && !e.target.closest?.('.scroll')) {
+  if (!phone.matches && !e.target.closest?.('.scroll')) {
     const s = scroller(), by = { ArrowDown: 90, ArrowUp: -90, PageDown: s.clientHeight * .9, PageUp: -s.clientHeight * .9 }[e.key];
     if (by) { e.preventDefault(); if (still) s.scrollTop += by; else { if (glide === null) glide = goal = s.scrollTop; goal = clamp(goal + by, 0, s.scrollHeight - s.clientHeight); } }
   }
@@ -502,10 +432,9 @@ $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
 /* ---------- Label that follows the cursor ---------- */
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   const tag = $('tag'), c = { x: 0, y: 0, tx: 0, ty: 0 };
-  stage.dataset.tag = 'Open';
   addEventListener('pointermove', e => {
     c.tx = e.clientX + 16; c.ty = e.clientY + 18;
-    const n = e.target.closest?.('[data-tag]'), on = !!n && !drag?.moved && !e.target.closest('.names a:not([aria-current])');
+    const n = e.target.closest?.('[data-tag]'), on = !!n;
     if (on && !tag.classList.contains('on')) { c.x = c.tx; c.y = c.ty; }
     if (on) tag.textContent = n.dataset.tag; tag.classList.toggle('on', on);
   });
@@ -536,7 +465,6 @@ let before = performance.now();
 function loop(now) {
   const dt = Math.min(.05, (now - before) / 1000), t = still ? 0 : now / 1000; before = now;
   if (!still) { light.x = lerp(light.x, light.tx + Math.sin(t * .5) * .35, 1 - Math.exp(-dt * 3)); light.y = lerp(light.y, light.ty + Math.cos(t * .4) * .35, 1 - Math.exp(-dt * 3)); }
-  if (!stage.classList.contains('off')) layoutStage(now, dt);
   if (view === 'project' && !phone.matches) tone();
   seen.forEach(cv => { if (!cv.isConnected) { watch.unobserve(cv); seen.delete(cv); } else if (cv.checkVisibility?.({ visibilityProperty: true }) ?? true) paint(cv, t); });
   if (glide !== null) {

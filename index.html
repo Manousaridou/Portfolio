@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261227i">
+<link rel="stylesheet" href="style.css?v=20261228a">
 <script>document.documentElement.classList.add('boot')</script>
 </head>
 <body>
@@ -34,26 +34,17 @@
       <a class="mail" id="mail"></a>
     </header>
     <main>
-      <div class="stage" id="stage">
-        <div id="slides"></div>
-        <div class="info">
-          <span class="mono idx" id="idx"></span>
-          <div class="ticks" id="ticks" aria-hidden="true"></div>
-          <nav class="col names" id="names" aria-label="Projects"></nav>
-          <a class="mono be" id="be" target="_blank" rel="noopener" hidden></a>
-          <span class="mono yr" id="yr"></span>
-        </div>
-      </div>
+      <div class="scroll" id="shelf"></div>
       <div class="scroll" id="detail" hidden></div>
       <div class="scroll" id="bio" hidden></div>
     </main>
-    <div class="pager" id="pager">
-      <button type="button" id="back"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11V1.5M2 5.5l4-4 4 4"/></svg></button>
-      <button type="button" id="forth"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v9.5M2 6.5l4 4 4-4"/></svg></button>
+    <div class="tools">
+      <div class="pager">
+        <button type="button" id="back"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11V1.5M2 5.5l4-4 4 4"/></svg></button>
+        <button type="button" id="forth"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v9.5M2 6.5l4 4 4-4"/></svg></button>
+      </div>
+      <a class="close mono" id="close" href="#work"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v4H1zM7 1h4v4H7zM1 7h4v4H1zM7 7h4v4H7z"/></svg>All projects</a>
     </div>
-    <a class="close" id="close" href="#work" aria-label="Close project">
-      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>
-    </a>
   </section>
 </div>
 
@@ -67,7 +58,7 @@
 </dialog>
 <div id="tag" class="mono" aria-hidden="true"></div>
 
-<script src="content.js?v=20261227i"></script>
-<script src="app.js?v=20261227i"></script>
+<script src="content.js?v=20261228a"></script>
+<script src="app.js?v=20261228a"></script>
 </body>
 </html>
