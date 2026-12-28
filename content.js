@@ -17,6 +17,7 @@
 const SITE = {
   name: 'Olga Manousaridou',
   email: 'krasna.devica.ola@gmail.com',
+  first: 'Sword',                            // название проекта, который виден сразу после шторок
 };
 
 /* Разделы: список слева на сайте, в этом же порядке.

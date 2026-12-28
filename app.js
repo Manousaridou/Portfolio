@@ -16,7 +16,8 @@ const dash = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const slug = ch => 'work/' + dash(ch.name);
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-let view = null, sec = 0, cur = 0;                       // page, open section, last open project
+const FIRST = Math.max(0, CHAPTERS.findIndex(c => c.name === SITE.first));   // the project behind the opening curtain
+let view = null, sec = 0, cur = 0, opening = false;      // page, open section, last open project, is it the plain address
 
 /* ---------- Text helpers ---------- */
 function words(node, text, start = 0) {                  // each word slides up from behind a mask
@@ -127,6 +128,7 @@ $('invert').onclick = () => $('invert').setAttribute('aria-pressed', root.classL
 $('name').textContent = SITE.name;
 document.querySelectorAll('[data-roll]').forEach(a => roll(a, a.textContent));
 roll($('mail'), SITE.email).append(arrow()); $('mail').href = 'mailto:' + SITE.email;
+$('plate').href = '#' + dash(SECTIONS[0].name);
 
 /* ---------- Home: the sections on the left, all projects of the open section as squares on the right ---------- */
 const shelf = $('shelf'), hovers = matchMedia('(hover: hover)').matches;
@@ -285,10 +287,11 @@ function showAbout() {
 /* ---------- Routing ---------- */
 let shelfTop = 0;
 function route() {
-  const h = location.hash, i = CHAPTERS.findIndex(c => h === '#' + slug(c)), k = SECTIONS.findIndex(s => h === '#' + dash(s.name)), was = view, old = sec;
+  const h = location.hash, i = h ? CHAPTERS.findIndex(c => h === '#' + slug(c)) : FIRST, k = SECTIONS.findIndex(s => h === '#' + dash(s.name)), was = view, old = sec;
   if (was === 'home') shelfTop = (phone.matches ? $('panels') : shelf).scrollTop;
   view = h === '#about' ? 'about' : i >= 0 ? 'project' : 'home';
-  if (i >= 0) { cur = i; sec = CHAPTERS[i].sec; } else if (k >= 0) sec = k;
+  if (i >= 0) { cur = i; sec = CHAPTERS[i].sec; } else if (k >= 0) sec = k; else if (h === '#work' && opening) sec = 0;
+  opening = !h; root.classList.toggle('first', view === 'project' && i === FIRST);
   root.dataset.view = view; glide = null;
   $('tag').classList.remove('on'); markSection();
   document.querySelectorAll('header nav a').forEach(a => a.hash === (view === 'about' ? '#about' : '#work') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -298,7 +301,7 @@ function route() {
   if (view === 'project') {
     const ch = CHAPTERS[i];
     root.style.setProperty('--c', ch.c);
-    document.title = `${ch.name} – ${SITE.name}`;
+    document.title = h ? `${ch.name} – ${SITE.name}` : `${SITE.name} – Portfolio`;
     detail.hidden = false; fillLeft(ch); fillRight(ch, i);
     [['back', -1, 'Previous'], ['forth', 1, 'Next']].forEach(([id, d, word]) => { const t = `${word}: ${CHAPTERS[mod(i + d)].name}`; $(id).setAttribute('aria-label', t); $(id).dataset.tag = t; });
     $('close').href = '#' + dash(ch.section); $('close').setAttribute('aria-label', 'All projects: ' + ch.section);
