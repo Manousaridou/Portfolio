@@ -1,13 +1,15 @@
 /* ---------- Tokens ---------- */
-:root {
+:root, .right {           /* the right panel stays light when the colours are inverted */
   color-scheme: light;
   --ground: #e6e1df;      /* frame around the panels */
   --paper: #fff9f7;       /* panels */
   --ink: #1a0902;
-  --accent: #ff5610;
-  --night: #070707;       /* viewer */
   --dim: color-mix(in srgb, var(--ink) 60%, transparent);
   --line: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+:root {
+  --accent: #ff5610;
+  --night: #070707;       /* viewer, opening curtain */
   --gap: 8px;
   --in: clamp(20px, 2.7vw, 44px);
   --r: 8px;
@@ -30,10 +32,12 @@ ul { list-style: none; }
 [hidden] { display: none !important; }
 .mono, header, .foot, dt, .label { font: 400 12px/1.3 var(--mono); text-transform: uppercase; }
 .boot .panels { visibility: hidden; }
+.boot body::before { content: ""; position: fixed; inset: 0; z-index: 39; background: var(--night); }
 
 /* ---------- Frame: two panels ---------- */
 .panels { height: 100dvh; padding: var(--gap); display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); gap: var(--gap); }
 .panel { position: relative; min-height: 0; border-radius: var(--r); overflow: hidden; background: var(--paper); transition: background-color .62s var(--inout); }
+.right { color: var(--ink); }
 [data-view=project] .right { background: var(--ground); }
 .out { display: inline-flex; gap: 6px; align-items: center; }
 
@@ -210,7 +214,7 @@ dialog.in .bar { opacity: 1; }
 #tag.on { opacity: 1; scale: 1; }
 .grain { position: fixed; z-index: 25; inset: -80px; pointer-events: none; opacity: .055; animation: grain .9s steps(1) infinite; }
 @keyframes grain { 0% { translate: 0 0; } 20% { translate: -31px 22px; } 40% { translate: 17px -40px; } 60% { translate: 44px 13px; } 80% { translate: -23px -19px; } }
-.curtain { position: fixed; z-index: 40; inset: 0 0 50%; background: var(--paper); transition: transform 1.5s var(--swing); }
+.curtain { position: fixed; z-index: 40; inset: 0 0 50%; background: var(--night); transition: transform 1.5s var(--swing); }
 .curtain.low { inset: 50% 0 0; }
 .curtain.open { transform: translateY(-101%); }
 .curtain.low.open { transform: translateY(101%); }
@@ -220,6 +224,7 @@ dialog.in .bar { opacity: 1; }
   :root { --in: 20px; }
   .panels { grid-template-columns: 1fr; grid-template-rows: minmax(0, 41fr) minmax(0, 59fr); padding-top: 52px; }
   header { position: fixed; padding: 0 20px; height: 52px; align-items: center; color: var(--ink); background: var(--ground); transition: background-color .6s; }
+  .inv header { --ground: #201f1e; --ink: #fef3ee; }
   header::before { display: none; }
   header > * { color: var(--ink) !important; }
   header nav { gap: 18px; }
