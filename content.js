@@ -412,20 +412,6 @@ const SECTIONS = [
         ],
       },
       {
-        name: 'Posters',
-        about: 'Posters for festivals, an English course and a campaign against plastic in the ocean.',
-        meta: { Year: '2024', Type: 'Posters', Country: 'Thailand' },
-        // behance: 'https://www.behance.net/gallery/…',   // этого проекта на Behance пока нет
-        hero: { video: 'media/graphic/posters/cover.mp4', bg: '#363636', alt: 'Moving poster To Catch the Echo: a tunnel of coloured frames' },
-        tiles: [
-          { size: 'full', image: 'media/graphic/posters/00.jpg', ratio: '1680 / 474', alt: 'All five posters in a row' },
-          { size: 'half', image: 'media/graphic/posters/01.jpg', ratio: '596 / 842', alt: 'Poster Spectrum Unity' },
-          { size: 'half', image: 'media/graphic/posters/04.jpg', ratio: '596 / 842', alt: 'Poster Don’t dress the ocean in plastic' },
-          { size: 'half', image: 'media/graphic/posters/03.jpg', ratio: '596 / 842', alt: 'Poster Speak the future' },
-          { size: 'half', image: 'media/graphic/posters/05.jpg', ratio: '596 / 842', alt: 'Poster Harmony Haven Music Festival 2024' },
-        ],
-      },
-      {
         name: 'White and Wine',
         about: 'A magazine for the W and WW company. An easy motif without overloaded elements: calmness, smooth flow, consistent severity and colour.',
         meta: { Year: '2018', Client: 'W and WW', Country: 'Estonia', Type: 'Magazine' },
