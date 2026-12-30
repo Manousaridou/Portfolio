@@ -469,14 +469,21 @@ const SECTIONS = [
   },
   {
     name: 'Storytelling',
-    about: 'Turning ideas into stories people remember.',
-    label: 'Lorem ipsum',                      // пока проектов нет
-    meta: { Year: 'Lorem', Client: 'Lorem ipsum' },
-    hero: {},
-    tiles: [
-      { size: 'half', kicker: 'Lorem', title: 'Ipsum dolor' },
-      { size: 'half' },
-      { size: 'full', kicker: 'Sit amet', title: 'Consectetur elit' },
+    projects: [
+      {
+        name: 'Apollo',
+        about: 'A brand film for Sword. Kennedy’s words about going to the Moon become a story about health: scientists, doctors and makers who keep working on the unknown. Healthcare’s Apollo moment is here.',
+        meta: { Year: '2026', Client: 'Sword' },
+        hero: { video: 'media/storytelling/apollo/cover.mp4', square: 'media/storytelling/apollo/square.jpg', at: 1.4, play: 'media/storytelling/apollo/film.mp4', label: 'Play film', alt: 'Rocket lifting off from a red launch tower against a deep blue sky' },
+        tiles: [
+          { size: 'full', video: 'media/storytelling/apollo/astronaut.mp4', ratio: '1920 / 746', alt: 'Astronaut in a white suit turning into a doctor in a white coat' },
+          { size: 'half', video: 'media/storytelling/apollo/glasses.mp4', alt: 'Man in round glasses looking closely at a microchip' },
+          { size: 'half', video: 'media/storytelling/apollo/blackboard.mp4', alt: 'Scientist writing on a blackboard, a colleague at the desk' },
+          { size: 'full', video: 'media/storytelling/apollo/laser.mp4', ratio: '1920 / 746', alt: 'Researcher adjusting a red laser in a laboratory' },
+          { size: 'half', video: 'media/storytelling/apollo/prosthesis.mp4', alt: 'Hands assembling a prosthetic leg over anatomical drawings' },
+          { size: 'half', video: 'media/storytelling/apollo/rocket-toy.mp4', alt: 'Father and son building a toy rocket on a sofa' },
+        ],
+      },
     ],
   },
   {
