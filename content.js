@@ -360,7 +360,7 @@ const SECTIONS = [
         about: 'A brand film for Sword. Kennedy’s words about going to the Moon become a story about health: scientists, doctors and makers who keep working on the unknown. Healthcare’s Apollo moment is here.',
         meta: {
           Year: '2026', Client: 'Sword',
-          Music: 'Made with AI under my direction, with every rise and fall tuned by me',
+          Music: 'Made with AI (Suno) under my direction, with every rise and fall tuned by me',
           Visuals: '30% of the shots are made with AI under my direction',
           Editing: 'All the editing is mine',
         },
