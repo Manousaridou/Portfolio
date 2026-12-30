@@ -6,9 +6,9 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = matchMedia('(max-width: 900px)');
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-/* One square per project. A section without projects yet is a square by itself. */
+/* One square per project. A section without projects yet is a square by itself; a section with text has no squares. */
 const PLAIN = { c: '#201f1e', on: '#fef3ee' };
-const CHAPTERS = SECTIONS.flatMap((s, sec) => (s.projects || [s]).map(p => ({ ...PLAIN, ...p, sec, section: s.name })));
+const CHAPTERS = SECTIONS.flatMap((s, sec) => (s.projects || (s.text ? [] : [s])).map(p => ({ ...PLAIN, ...p, sec, section: s.name })));
 const N = CHAPTERS.length;
 const mod = i => ((Math.round(i) % N) + N) % N;
 const pad2 = n => String(n).padStart(2, '0');
@@ -173,7 +173,19 @@ function squareFor(ch, i, n) {
   a.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); flyTo(sq, ch, i); };
   return a;
 }
+/* A section of words: the winking hand from hand.js and the text under it */
+let note = null;
+function noteFor(s) {
+  const hand = winkingHand(s.drawing, still);
+  note = { hand, node: el('div', { className: 'note' }, hand.node, ...s.text.map((t, k) => words(el(k ? 'p' : 'h1'), t, k * 6))) };
+  return note.node;
+}
+function drawNote(dt) {
+  if (!note?.node.isConnected || shelf.hidden || root.classList.contains('boot')) return;
+  note.node.classList.add('in'); if (!still) note.hand.tick(dt);
+}
 function fillShelf(calm) {
+  note = null; if (SECTIONS[sec].text) return shelf.replaceChildren(noteFor(SECTIONS[sec]));
   const list = CHAPTERS.map((ch, i) => [ch, i]).filter(([ch]) => ch.sec === sec);
   shelf.replaceChildren(el('div', { className: 'boxes' + (calm ? ' calm' : '') }, ...list.map(([ch, i], n) => squareFor(ch, i, n))));
 }
@@ -486,7 +498,7 @@ function loop(now) {
     glide += (goal - glide) * (1 - Math.exp(-dt * 9)); const s = scroller();
     if (Math.abs(goal - glide) < .4) { s.scrollTop = goal; glide = null; } else s.scrollTop = glide;
   }
-  frameTasks().forEach(f => f(dt));
+  frameTasks().forEach(f => f(dt)); drawNote(dt);
   requestAnimationFrame(loop);
 }
 

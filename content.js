@@ -499,16 +499,13 @@ const SECTIONS = [
     ],
   },
   {
-    name: 'Mindset',
-    about: 'How I think, work and stay curious.',
-    label: 'Lorem ipsum',                      // пока проектов нет
-    meta: { Year: 'Lorem', Client: 'Lorem ipsum' },
-    hero: {},
-    tiles: [
-      { size: 'half', kicker: 'Lorem', title: 'Ipsum dolor' },
-      { size: 'half' },
-      { size: 'full', kicker: 'Sit amet', title: 'Consectetur elit' },
+    name: 'Mindset',                          // здесь не проекты, а мысли: рисунок и текст сразу справа
+    text: [                                   // первая строка крупная, остальные обычные
+      'I want people to feel the human in the product of the future.',
+      'Sometimes we let ourselves get lost and run into the future at the speed of light. But we always need to stop for a moment, breathe out and be in the present, remembering who we are inside: our emotions, our love for the past that is gone, for the present that is priceless right now, and for the future we create with our hands, our ideas, our eyes and our inspiration.',
+      'I want us to open a new future. And I want what is warm and human to stay in every discovery.',
     ],
+    drawing: 'A hand that winks: its thumb and finger make an eye, and a small wave next to it is the smile',   // описание рисунка; сам рисунок и его анимация в hand.js
   },
 ];
 

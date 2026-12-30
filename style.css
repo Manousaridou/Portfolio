@@ -132,6 +132,15 @@ main { position: absolute; inset: 0; }
 .sq img + video { opacity: 0; transition: opacity .3s ease; }
 .sq img + video.on { opacity: 1; }
 
+/* ---------- Home: a drawing and words instead of squares ---------- */
+.note { display: grid; justify-items: center; text-align: center; }
+@media (min-width: 901px) { #shelf:has(.note) { padding-top: calc(2 * var(--in) + 56px); } }   /* the hand stays clear of the menu */
+.note svg { width: auto; height: clamp(180px, 33vh, 340px); max-width: 100%; overflow: visible; margin-bottom: clamp(28px, 5vh, 56px); }
+.note svg path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.note h1 { font: 600 clamp(26px, 2.6vw, 46px)/1.1 var(--display); letter-spacing: -.025em; max-width: 17em; text-wrap: balance; }
+.note p { max-width: 54ch; margin-top: 1.2em; text-wrap: pretty; }
+.note h1 + p { margin-top: clamp(20px, 3vh, 32px); }
+
 /* ---------- Project: gallery ---------- */
 .scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; outline-offset: -4px; }
 .scroll::-webkit-scrollbar, .project::-webkit-scrollbar { display: none; }
@@ -261,6 +270,7 @@ dialog.in .bar { opacity: 1; }
   main, .scroll { position: static; overflow: visible; }
   #shelf { padding: 20px 20px 28px; }
   .boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .note svg { height: clamp(170px, 28vh, 260px); margin-top: 20px; }
   html:not([data-view=project]) .left { height: 41dvh; }
   [data-view=project] .sections { display: none; }
   .project { position: static; display: none; padding: 72px 20px 76px; }
