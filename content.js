@@ -356,6 +356,25 @@ const SECTIONS = [
         ],
       },
       {
+        name: 'Apollo',
+        about: 'A brand film for Sword. Kennedy’s words about going to the Moon become a story about health: scientists, doctors and makers who keep working on the unknown. Healthcare’s Apollo moment is here.',
+        meta: {
+          Year: '2026', Client: 'Sword',
+          Music: 'Made with AI under my direction, with every rise and fall tuned by me',
+          Visuals: '30% of the shots are made with AI under my direction',
+          Editing: 'All the editing is mine',
+        },
+        hero: { video: 'media/ai/apollo/cover.mp4', square: 'media/ai/apollo/square.jpg', at: 1.4, play: 'media/ai/apollo/film.mp4', label: 'Play film', alt: 'Rocket lifting off from a red launch tower against a deep blue sky' },
+        tiles: [
+          { size: 'full', video: 'media/ai/apollo/astronaut.mp4', ratio: '1920 / 746', alt: 'Astronaut in a white suit turning into a doctor in a white coat' },
+          { size: 'half', video: 'media/ai/apollo/glasses.mp4', alt: 'Man in round glasses looking closely at a microchip' },
+          { size: 'half', video: 'media/ai/apollo/blackboard.mp4', alt: 'Scientist writing on a blackboard, a colleague at the desk' },
+          { size: 'full', video: 'media/ai/apollo/laser.mp4', ratio: '1920 / 746', alt: 'Researcher adjusting a red laser in a laboratory' },
+          { size: 'half', video: 'media/ai/apollo/prosthesis.mp4', alt: 'Hands assembling a prosthetic leg over anatomical drawings' },
+          { size: 'half', video: 'media/ai/apollo/rocket-toy.mp4', alt: 'Father and son building a toy rocket on a sofa' },
+        ],
+      },
+      {
         name: 'Extension of You',
         about: 'A short film about the fear of change, and why the fear of AI is the same old fear of the unknown. The future isn’t an enemy, it’s an extension of you. Every shot is made with AI.',
         meta: { Year: 'Summer 2026' },
@@ -469,21 +488,14 @@ const SECTIONS = [
   },
   {
     name: 'Storytelling',
-    projects: [
-      {
-        name: 'Apollo',
-        about: 'A brand film for Sword. Kennedy’s words about going to the Moon become a story about health: scientists, doctors and makers who keep working on the unknown. Healthcare’s Apollo moment is here.',
-        meta: { Year: '2026', Client: 'Sword' },
-        hero: { video: 'media/storytelling/apollo/cover.mp4', square: 'media/storytelling/apollo/square.jpg', at: 1.4, play: 'media/storytelling/apollo/film.mp4', label: 'Play film', alt: 'Rocket lifting off from a red launch tower against a deep blue sky' },
-        tiles: [
-          { size: 'full', video: 'media/storytelling/apollo/astronaut.mp4', ratio: '1920 / 746', alt: 'Astronaut in a white suit turning into a doctor in a white coat' },
-          { size: 'half', video: 'media/storytelling/apollo/glasses.mp4', alt: 'Man in round glasses looking closely at a microchip' },
-          { size: 'half', video: 'media/storytelling/apollo/blackboard.mp4', alt: 'Scientist writing on a blackboard, a colleague at the desk' },
-          { size: 'full', video: 'media/storytelling/apollo/laser.mp4', ratio: '1920 / 746', alt: 'Researcher adjusting a red laser in a laboratory' },
-          { size: 'half', video: 'media/storytelling/apollo/prosthesis.mp4', alt: 'Hands assembling a prosthetic leg over anatomical drawings' },
-          { size: 'half', video: 'media/storytelling/apollo/rocket-toy.mp4', alt: 'Father and son building a toy rocket on a sofa' },
-        ],
-      },
+    about: 'Turning ideas into stories people remember.',
+    label: 'Lorem ipsum',                      // пока проектов нет
+    meta: { Year: 'Lorem', Client: 'Lorem ipsum' },
+    hero: {},
+    tiles: [
+      { size: 'half', kicker: 'Lorem', title: 'Ipsum dolor' },
+      { size: 'half' },
+      { size: 'full', kicker: 'Sit amet', title: 'Consectetur elit' },
     ],
   },
   {
